@@ -1,0 +1,21 @@
+{
+  "name": "agy-pitot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Read-only telemetry and observability HUD for Antigravity 2.0 on macOS and Linux",
+  "license": "GPL-3.0-only",
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "hud:install": "node scripts/install.js",
+    "hud:restore": "node scripts/restore.js",
+    "hud:check-compat": "node scripts/check-compat.js",
+    "hud:preview": "node scripts/dev-preview.js"
+  }
+}

@@ -1,0 +1,11 @@
+.DS_Store
+**/.DS_Store
+node_modules/
+*.log
+*.tmp
+.env
+.env.*
+
+reference/
+.agents/
+.codegraph/
