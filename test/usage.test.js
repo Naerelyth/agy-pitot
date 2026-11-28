@@ -103,6 +103,11 @@ test('usage: 7D/30D/ALL summary, heatmap levels, By Model, Top 3 rollup, and day
   assert.equal(r7.range.days, 7);
   assert.equal(r7.today.totalTokens, 330000);
   assert.equal(r7.summary.tokens, 330000 + 55000);
+  assert.equal(r7.summary.inputTokens, 350000);
+  assert.equal(r7.summary.outputTokens, 35000);
+  assert.equal(r7.summary.cacheReadTokens, 0);
+  assert.equal(r7.summary.cacheHitRate, 0);
+  assert.equal(r7.summary.modelTimeMs, 15000);
   assert.equal(r7.summary.activeChats, 2); // root-a (with child) + root-c
   assert.equal(r7.summary.activeDays, 2);
   assert.equal(r7.summary.dailyAvgTokens, (330000 + 55000) / 2);

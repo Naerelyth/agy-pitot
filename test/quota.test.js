@@ -264,10 +264,29 @@ test('quota: live LoadCodeAssist tier supersedes stale UserStatus.userTier acros
   assert.equal(downgradedFree.planBadge, 'Free');
   assert.equal(downgradedFree.planFullName, 'Free');
 
-  // 4. Google One AI Premium description & Plus tier recognition
+  // 4. Google One AI Premium description, Starter Quota, & Enterprise tier recognition
   const g1Premium = quota.parseUserProfile({
     userStatus: { userTier: { id: 'g1-ai-premium', description: 'Google One AI Premium' } }
   });
   assert.equal(g1Premium.tier, 'pro');
   assert.equal(g1Premium.planBadge, 'Pro');
+
+  const starterQuota = quota.parseUserProfile({
+    userStatus: { userTier: { id: 'free-tier', description: 'Starter Quota' } }
+  });
+  assert.equal(starterQuota.planBadge, 'Starter');
+  assert.equal(starterQuota.planFullName, 'Starter Quota');
+
+  const bareFreeId = quota.parseUserProfile({
+    userStatus: { userTier: { id: 'free-tier' } }
+  });
+  assert.equal(bareFreeId.planBadge, 'Starter');
+  assert.equal(bareFreeId.planFullName, 'Starter Quota');
+
+  const enterpriseStd = quota.parseUserProfile({
+    userStatus: { userTier: { id: 'gcp-ge-standard-tier', description: 'Gemini Enterprise' } }
+  });
+  assert.equal(enterpriseStd.tier, 'team');
+  assert.equal(enterpriseStd.planBadge, 'Team');
+  assert.equal(enterpriseStd.planFullName, 'Gemini Enterprise');
 });

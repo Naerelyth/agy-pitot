@@ -107,6 +107,9 @@ function computeUsageReport(sessions = [], { period = '7D', nowMs = Date.now(), 
   let trailing7Tokens = 0;
 
   let periodTokens = 0;
+  let periodInputTokens = 0;
+  let periodOutputTokens = 0;
+  let periodCacheReadTokens = 0;
   let periodPricedUsd = 0;
   let periodAnyPriced = false;
   let periodUnpricedTokens = 0;
@@ -160,6 +163,9 @@ function computeUsageReport(sessions = [], { period = '7D', nowMs = Date.now(), 
       const inPeriod = dk >= range.startKey && dk <= range.endKey;
       if (inPeriod) {
         periodTokens += call.totalTokens;
+        periodInputTokens += call.inputTokens;
+        periodOutputTokens += call.outputTokens;
+        periodCacheReadTokens += call.cacheReadTokens;
         periodModelTimeMs += callTimeMs;
         activeRootInPeriod.add(sess.rootConversationId);
         if (call.totalTokens > 0) periodActiveDays.add(dk);
@@ -317,6 +323,7 @@ function computeUsageReport(sessions = [], { period = '7D', nowMs = Date.now(), 
 
   const calendarDays = Math.max(1, range.days.length);
   const activeRootCount = activeRootInPeriod.size;
+  const periodPromptDenom = periodInputTokens + periodCacheReadTokens;
 
   return {
     period: String(period || '7D').toUpperCase(),
@@ -325,6 +332,11 @@ function computeUsageReport(sessions = [], { period = '7D', nowMs = Date.now(), 
     today: todayStats,
     summary: {
       tokens: periodTokens,
+      inputTokens: periodInputTokens,
+      outputTokens: periodOutputTokens,
+      cacheReadTokens: periodCacheReadTokens,
+      cacheHitRate: periodPromptDenom > 0 ? periodCacheReadTokens / periodPromptDenom : null,
+      modelTimeMs: periodModelTimeMs,
       estUsd: periodTokens === 0 ? 0 : (periodAnyPriced ? periodPricedUsd : null),
       hasUnpriced: periodUnpricedTokens > 0,
       unpricedTokens: periodUnpricedTokens,

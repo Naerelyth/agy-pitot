@@ -138,14 +138,27 @@ function parseUserProfile(userStatusRes, loadCodeAssistRes = null) {
     tier = 'plus';
     planBadge = 'Plus';
     planFullName = activeTierName && !/^plus$/i.test(activeTierName) ? activeTierName : 'Google AI Plus';
-  } else if (/\bteam|\benterprise\b/i.test(tierSource)) {
+  } else if (
+    /\bteam|\benterprise\b|\bbusiness\b|gcp[-_]ge[-_](?:standard|paygo)|cs[-_]standard[-_]tier|gcp[-_]standard[-_]tier/i.test(
+      tierSource
+    )
+  ) {
     tier = 'team';
     planBadge = 'Team';
-    planFullName = activeTierName || 'Google AI Team';
-  } else if (/\bfree\b|standard[-_\s]?tier/i.test(tierSource)) {
+    planFullName = activeTierName || 'Gemini Code Assist';
+  } else if (/\bstarter\b/i.test(tierSource)) {
+    tier = 'starter';
+    planBadge = 'Starter';
+    planFullName = activeTierName && !/^starter$/i.test(activeTierName) ? activeTierName : 'Starter Quota';
+  } else if (/\bfree\b|standard[-_\s]?tier|legacy[-_\s]?tier/i.test(tierSource)) {
     tier = 'free';
-    planBadge = 'Free';
-    planFullName = activeTierName && !/^free$/i.test(activeTierName) ? activeTierName : 'Free';
+    if (activeTierName) {
+      planBadge = /starter/i.test(activeTierName) ? 'Starter' : 'Free';
+      planFullName = activeTierName;
+    } else {
+      planBadge = 'Starter';
+      planFullName = 'Starter Quota';
+    }
   } else {
     planFullName = activeTierName || null;
   }
