@@ -232,7 +232,8 @@
     '<stop offset="1" stop-color="#f8bf10" stop-opacity="0"/>',
     '</radialGradient>',
     '</defs>',
-    '<g clip-path="url(#agt-gem-clip)">',
+    `<path class="agt-gem-mono" d="${GEMINI_SPARK_PATH}" fill="currentColor"/>`,
+    '<g class="agt-gem-color" clip-path="url(#agt-gem-clip)">',
     '<rect x="8" y="8" width="176" height="176" fill="#3287fe"/>',
     '<rect x="8" y="8" width="176" height="176" fill="url(#agt-gem-r)"/>',
     '<rect x="8" y="8" width="176" height="176" fill="url(#agt-gem-g)"/>',
@@ -242,13 +243,16 @@
 
   function buildDualArcGaugeSvg({
     size = 24,
-    symbolSize = 14,
+    canvasPx = 20,
+    symbolSize = 10,
     fraction5h = 0,
     fraction7d = 0,
-    color5h = 'currentColor',
-    color7d = 'currentColor',
-    trackColor = 'color-mix(in srgb, currentColor 22%, transparent)',
-    focusArc = null
+    tone5h = 'calm',
+    tone7d = 'calm',
+    color5h = null,
+    color7d = null,
+    trackColor = 'color-mix(in srgb, currentColor 20%, transparent)',
+    hovered = false
   } = {}) {
     const clampPct = (v) =>
       v !== null && v !== undefined && Number.isFinite(Number(v))
@@ -258,35 +262,26 @@
     const p7 = clampPct(fraction7d);
     const topPath = 'M 4.34 5.57 A 10 10 0 0 1 19.66 5.57';
     const botPath = 'M 2.15 10.26 A 10 10 0 1 0 21.85 10.26';
-    const attr5 =
-      focusArc === '5h'
-        ? ' data-hovered="true"'
-        : focusArc === '7d'
-           ? ' data-muted="true"'
-           : '';
-    const attr7 =
-      focusArc === '7d'
-        ? ' data-hovered="true"'
-        : focusArc === '5h'
-           ? ' data-muted="true"'
-           : '';
+    const hoverAttr = hovered ? ' data-hovered="true"' : '';
+    const stroke5Attr = color5h ? ` stroke="${escapeHtml(color5h)}"` : '';
+    const stroke7Attr = color7d ? ` stroke="${escapeHtml(color7d)}"` : '';
     const fill5 =
       p5 > 0
-        ? `<path class="agt-arc-fill" d="${topPath}" fill="none" stroke="${color5h}" stroke-width="1.7" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - p5).toFixed(2)}"/>`
+        ? `<path class="agt-arc-fill" d="${topPath}" fill="none"${stroke5Attr} stroke-width="2.1" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - p5).toFixed(2)}"/>`
         : '';
     const fill7 =
       p7 > 0
-        ? `<path class="agt-arc-fill" d="${botPath}" fill="none" stroke="${color7d}" stroke-width="1.7" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - p7).toFixed(2)}"/>`
+        ? `<path class="agt-arc-fill" d="${botPath}" fill="none"${stroke7Attr} stroke-width="2.1" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="${(100 - p7).toFixed(2)}"/>`
         : '';
 
     const pad = 2;
-    const canvasSize = size + pad * 2;
-    const viewBox = `${-pad} ${-pad} ${canvasSize} ${canvasSize}`;
+    const vbSize = size + pad * 2;
+    const viewBox = `${-pad} ${-pad} ${vbSize} ${vbSize}`;
     return [
       '<span class="agt-gauge-stage">',
-      `<svg class="agt-ring-svg agt-dual-gauge" width="${canvasSize}" height="${canvasSize}" viewBox="${viewBox}" fill="none" aria-hidden="true">`,
-      `<g class="agt-arc-seg" data-arc="5h"${attr5}><path class="agt-arc-track" d="${topPath}" fill="none" stroke="${trackColor}" stroke-width="1.7" stroke-linecap="round"/>${fill5}</g>`,
-      `<g class="agt-arc-seg" data-arc="7d"${attr7}><path class="agt-arc-track" d="${botPath}" fill="none" stroke="${trackColor}" stroke-width="1.7" stroke-linecap="round"/>${fill7}</g>`,
+      `<svg class="agt-ring-svg agt-dual-gauge" width="${canvasPx}" height="${canvasPx}" viewBox="${viewBox}" fill="none" aria-hidden="true">`,
+      `<g class="agt-arc-seg" data-arc="5h" data-tone="${escapeHtml(tone5h)}"${hoverAttr}><path class="agt-arc-track" d="${topPath}" fill="none" stroke="${trackColor}" stroke-width="2.1" stroke-linecap="round"/>${fill5}</g>`,
+      `<g class="agt-arc-seg" data-arc="7d" data-tone="${escapeHtml(tone7d)}"${hoverAttr}><path class="agt-arc-track" d="${botPath}" fill="none" stroke="${trackColor}" stroke-width="2.1" stroke-linecap="round"/>${fill7}</g>`,
       '</svg>',
       `<svg class="agt-gauge-symbol" data-symbol="gemini" width="${symbolSize}" height="${symbolSize}" viewBox="8 8 176 176" fill="none" aria-hidden="true">${GEMINI_SYMBOL_DEFS_AND_BODY}</svg>`,
       '</span>'

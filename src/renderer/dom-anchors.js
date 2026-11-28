@@ -687,67 +687,96 @@
     );
   }
 
-  function findGlobalNavElement(doc, selector) {
-    const single = doc.querySelector?.(selector) || null;
-    return single && !isExcludedTopbarScope(single) ? single : null;
+  function hasDocumentLayout(doc) {
+    const rootRect = doc?.documentElement?.getBoundingClientRect?.() || doc?.body?.getBoundingClientRect?.();
+    return Boolean(rootRect && (rootRect.width > 0 || rootRect.height > 0));
+  }
+
+  function isTopbarCandidateVisible(el, doc, win) {
+    if (!el || isExcludedTopbarScope(el)) return false;
+    for (let cur = el; cur && cur !== doc?.body && cur !== doc?.documentElement; cur = cur.parentElement) {
+      if (cur.hidden === true || cur.hasAttribute?.('hidden')) return false;
+      if (cur.getAttribute?.('aria-hidden') === 'true') return false;
+      if (cur.style?.display === 'none' || cur.style?.visibility === 'hidden') return false;
+      if (win && typeof win.getComputedStyle === 'function') {
+        try {
+          const cs = win.getComputedStyle(cur);
+          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+        } catch {}
+      }
+    }
+    const rect = el.getBoundingClientRect?.();
+    if (rect) {
+      if (el._rect && (rect.width <= 0 || rect.height <= 0)) return false;
+      if (hasDocumentLayout(doc) && (rect.width <= 0 || rect.height <= 0)) return false;
+    }
+    return true;
+  }
+
+  function hasLeftNavInside(el) {
+    return Boolean(
+      el?.querySelector?.(
+        '[data-testid="sidebar-toggle"], [data-testid="app-icon-new-conversation-button"], [data-testid="sidebar-search-button"]'
+      )
+    );
+  }
+
+  function findFirstVisibleTopbarEl(root, doc, selectors, win) {
+    for (const sel of selectors) {
+      const single = root?.querySelector?.(sel) || null;
+      if (!single) continue;
+      if (single.id !== 'agy-pitot-topbar' && isTopbarCandidateVisible(single, doc, win)) return single;
+      const list = root?.querySelectorAll ? root.querySelectorAll(sel) : null;
+      if (list && list.length > 1) {
+        for (const el of list) {
+          if (el.id !== 'agy-pitot-topbar' && isTopbarCandidateVisible(el, doc, win)) return el;
+        }
+      }
+    }
+    return null;
+  }
+
+  function findGlobalNavElement(doc, selector, win) {
+    return findFirstVisibleTopbarEl(doc, doc, [selector], win);
   }
 
   function findTopbarAnchor(doc, win = typeof window !== 'undefined' ? window : null) {
     if (!doc || typeof doc.querySelector !== 'function') return null;
 
-    // 1. Primary: Top-left global navigation cluster (`A ◧ ← → 🔍 ◎`)
-    const searchBtn = findGlobalNavElement(doc, '[data-testid="sidebar-search-button"]');
-    if (searchBtn && searchBtn.parentElement) {
-      return { container: searchBtn.parentElement, beforeNode: null, placement: 'left' };
-    }
+    const titlebarRoot = doc.querySelector('[class*="@container/titlebar"]') || null;
 
-    const navBtn =
-      findGlobalNavElement(doc, 'button[aria-label="Go Forward"]:not([data-testid="builtin-browser-forward"])') ||
-      findGlobalNavElement(doc, 'button[aria-label="Go Back"]:not([data-testid="builtin-browser-back"])');
-    if (navBtn && navBtn.parentElement) {
-      const innerGroup = navBtn.parentElement;
-      const outerGroup = innerGroup.parentElement;
+    // 1. Primary: Persistent outer right-hand status/action shell (`[◎ 88%] ⋮ Open IDE ⊞ ◨`)
+    const paneToolbar = doc.querySelector('[data-testid="pane-titlebar-toolbar"]');
+    if (paneToolbar && paneToolbar.parentElement) {
+      const rightShell = paneToolbar.parentElement;
       if (
-        outerGroup &&
-        outerGroup !== doc.body &&
-        isHorizontalFlexContainer(outerGroup, win) &&
-        (outerGroup.querySelector?.('[data-testid="sidebar-toggle"]') ||
-          outerGroup.previousElementSibling?.getAttribute?.('data-testid') === 'app-icon-new-conversation-button')
+        rightShell !== doc.body &&
+        rightShell !== doc.documentElement &&
+        rightShell !== titlebarRoot &&
+        isHorizontalFlexContainer(rightShell, win) &&
+        !hasLeftNavInside(rightShell) &&
+        isTopbarCandidateVisible(rightShell, doc, win)
       ) {
-        return { container: outerGroup, beforeNode: null, placement: 'left' };
+        const firstHostChild = Array.from(rightShell.children || []).find(
+          (c) => c.id !== 'agy-pitot-topbar' && isTopbarCandidateVisible(c, doc, win)
+        );
+        if (firstHostChild) {
+          return { container: rightShell, beforeNode: firstHostChild, placement: 'right' };
+        }
       }
-      return { container: innerGroup, beforeNode: null, placement: 'left' };
     }
 
-    const sidebarToggle = findGlobalNavElement(doc, '[data-testid="sidebar-toggle"]');
-    if (sidebarToggle && sidebarToggle.parentElement) {
-      return { container: sidebarToggle.parentElement, beforeNode: null, placement: 'left' };
-    }
-
-    const appIconBtn = findGlobalNavElement(doc, '[data-testid="app-icon-new-conversation-button"]');
-    if (appIconBtn && appIconBtn.parentElement) {
-      const sib = appIconBtn.nextElementSibling;
-      if (sib && sib.id !== 'agy-pitot-topbar' && isHorizontalFlexContainer(sib, win)) {
-        return { container: sib, beforeNode: null, placement: 'left' };
-      }
-      return { container: appIconBtn.parentElement, beforeNode: null, placement: 'left' };
-    }
-
-    // 2. Fallback: Titlebar right-hand action cluster when global left nav cluster is absent
     const rightActionSelectors = [
       '[data-testid="titlebar-more-actions"]',
       '[data-testid="toggle-overview-panel"]',
       '[data-testid="open-editor-single"]',
       '[data-testid="open-editor-empty"]',
+      '[data-testid="toggle-bottom-terminal-panel"]',
+      '[data-testid="toggle-maximize-pane"]',
       '[data-testid="toggle-aux-sidebar"]'
     ];
-    let actionEl = null;
-    for (const sel of rightActionSelectors) {
-      actionEl = doc.querySelector(sel);
-      if (actionEl) break;
-    }
+    const actionEl = findFirstVisibleTopbarEl(doc, doc, rightActionSelectors, win);
     if (actionEl && actionEl.parentElement) {
-      const titlebarRoot = doc.querySelector('[class*="@container/titlebar"]') || null;
       let hasFlexAncestor = false;
       for (let p = actionEl.parentElement; p && p !== doc.body && p !== titlebarRoot; p = p.parentElement) {
         if (isHorizontalFlexContainer(p, win)) {
@@ -766,6 +795,17 @@
         ) {
           anchor = anchor.parentElement;
         }
+        while (
+          anchor &&
+          anchor.parentElement &&
+          anchor.parentElement.parentElement &&
+          anchor.parentElement.parentElement !== doc.body &&
+          anchor.parentElement.parentElement !== titlebarRoot &&
+          isHorizontalFlexContainer(anchor.parentElement.parentElement, win) &&
+          !hasLeftNavInside(anchor.parentElement.parentElement)
+        ) {
+          anchor = anchor.parentElement;
+        }
         if (anchor && anchor.parentElement && isHorizontalFlexContainer(anchor.parentElement, win)) {
           return { container: anchor.parentElement, beforeNode: anchor, placement: 'right' };
         }
@@ -773,18 +813,64 @@
       return { container: actionEl.parentElement, beforeNode: actionEl, placement: 'right' };
     }
 
+    // 2. Fallback: Titlebar right-end container (survives empty home screen when action buttons are hidden)
     for (const barSel of ['[data-testid="pane-titlebar-toolbar"]', '[class*="@container/titlebar"]']) {
       const bar = doc.querySelector(barSel);
-      if (!bar) continue;
-      const rightGroup = bar.lastElementChild;
-      if (rightGroup && rightGroup !== bar.firstElementChild) {
-        return { container: rightGroup, beforeNode: rightGroup.firstElementChild || null, placement: 'right' };
+      if (!bar || !isTopbarCandidateVisible(bar, doc, win)) continue;
+      const hostChildren = Array.from(bar.children || []).filter((c) => c.id !== 'agy-pitot-topbar');
+      const rightGroup = hostChildren.length > 1 ? hostChildren[hostChildren.length - 1] : null;
+      if (rightGroup && isTopbarCandidateVisible(rightGroup, doc, win)) {
+        const firstInRight =
+          Array.from(rightGroup.children || []).find(
+            (c) => c.id !== 'agy-pitot-topbar' && isTopbarCandidateVisible(c, doc, win)
+          ) || null;
+        return { container: rightGroup, beforeNode: firstInRight, placement: 'right' };
       }
       if (barSel.includes('toolbar')) {
-        return { container: bar, beforeNode: bar.querySelector?.('button') || null, placement: 'right' };
+        const firstBtn = findFirstVisibleTopbarEl(bar, doc, ['button'], win);
+        return { container: bar, beforeNode: firstBtn, placement: 'right' };
       }
-      return { container: bar, beforeNode: null, placement: 'right' };
+      return { container: bar, beforeNode: null, placement: 'right', appendEnd: true };
     }
+
+    // 3. Structural Fallback: Top-left global navigation cluster when no right/titlebar container exists
+    const searchBtn = findGlobalNavElement(doc, '[data-testid="sidebar-search-button"]', win);
+    if (searchBtn && searchBtn.parentElement) {
+      return { container: searchBtn.parentElement, beforeNode: null, placement: 'left' };
+    }
+
+    const navBtn =
+      findGlobalNavElement(doc, 'button[aria-label="Go Forward"]:not([data-testid="builtin-browser-forward"])', win) ||
+      findGlobalNavElement(doc, 'button[aria-label="Go Back"]:not([data-testid="builtin-browser-back"])', win);
+    if (navBtn && navBtn.parentElement) {
+      const innerGroup = navBtn.parentElement;
+      const outerGroup = innerGroup.parentElement;
+      if (
+        outerGroup &&
+        outerGroup !== doc.body &&
+        isHorizontalFlexContainer(outerGroup, win) &&
+        (outerGroup.querySelector?.('[data-testid="sidebar-toggle"]') ||
+          outerGroup.previousElementSibling?.getAttribute?.('data-testid') === 'app-icon-new-conversation-button')
+      ) {
+        return { container: outerGroup, beforeNode: null, placement: 'left' };
+      }
+      return { container: innerGroup, beforeNode: null, placement: 'left' };
+    }
+
+    const sidebarToggle = findGlobalNavElement(doc, '[data-testid="sidebar-toggle"]', win);
+    if (sidebarToggle && sidebarToggle.parentElement) {
+      return { container: sidebarToggle.parentElement, beforeNode: null, placement: 'left' };
+    }
+
+    const appIconBtn = findGlobalNavElement(doc, '[data-testid="app-icon-new-conversation-button"]', win);
+    if (appIconBtn && appIconBtn.parentElement) {
+      const sib = appIconBtn.nextElementSibling;
+      if (sib && sib.id !== 'agy-pitot-topbar' && isHorizontalFlexContainer(sib, win)) {
+        return { container: sib, beforeNode: null, placement: 'left' };
+      }
+      return { container: appIconBtn.parentElement, beforeNode: null, placement: 'left' };
+    }
+
     return null;
   }
 

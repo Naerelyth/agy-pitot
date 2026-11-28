@@ -12,12 +12,32 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (styles, uiKit) {
   'use strict';
 
-  function getQuotaColor(percent, palette) {
+  function getQuotaTone(percent) {
     if (percent !== null && percent !== undefined && Number.isFinite(Number(percent))) {
       const p = Number(percent);
-      if (p < 15) return palette.contextLevels.red;
-      if (p < 30) return palette.contextLevels.orange;
+      if (p < 15) return 'risk';
+      if (p < 30) return 'warn';
     }
+    return 'calm';
+  }
+
+  function resolveTightestPercent(w5, w7) {
+    const p5 =
+      w5 && w5.percent !== null && w5.percent !== undefined && Number.isFinite(Number(w5.percent))
+        ? Math.round(Number(w5.percent))
+        : null;
+    const p7 =
+      w7 && w7.percent !== null && w7.percent !== undefined && Number.isFinite(Number(w7.percent))
+        ? Math.round(Number(w7.percent))
+        : null;
+    if (p5 !== null && p7 !== null) return Math.min(p5, p7);
+    return p5 !== null ? p5 : p7;
+  }
+
+  function getQuotaColor(percent, palette) {
+    const tone = getQuotaTone(percent);
+    if (tone === 'risk') return palette.contextLevels.red;
+    if (tone === 'warn') return palette.contextLevels.orange;
     return palette.iceBlue;
   }
 
@@ -44,9 +64,11 @@
       style = 'pro';
     } else if (/plus/.test(hint)) {
       style = 'plus';
-    } else if (/team/.test(hint)) {
+    } else if (/team|enterprise|code assist/.test(hint)) {
       style = 'team';
-    } else if (/free/.test(hint)) {
+    } else if (/starter/.test(hint)) {
+      style = 'starter';
+    } else if (/free|standard|legacy/.test(hint)) {
       style = 'free';
     }
 
@@ -111,8 +133,9 @@
       `
       <style>${styles.SHARED_CSS}${styles.TOPBAR_CSS}</style>
       <div class="agt-topbar-group" data-placement="right">
-        <button type="button" class="agt-topbar-trigger" data-trigger="telemetry" aria-expanded="false" aria-label="Quota & Usage">
-          <span class="agt-ring-slot" data-slot="ring-5h">${styles.buildDualArcGaugeSvg({ size: 24, fraction5h: 0, fraction7d: 0, color5h: currentPalette.iceBlue, color7d: currentPalette.iceBlue })}</span>
+        <button type="button" class="agt-topbar-trigger" data-trigger="telemetry" data-has-pct="false" data-alert="calm" aria-expanded="false" aria-label="Quota & Usage">
+          <span class="agt-ring-slot" data-slot="ring-5h">${styles.buildDualArcGaugeSvg({ fraction5h: 0, fraction7d: 0 })}</span>
+          <span class="agt-tb-pct agt-num" data-slot="tb-pct" hidden></span>
         </button>
       </div>
       <div class="agt-popover" popover="manual" data-open="false" hidden></div>
@@ -123,6 +146,7 @@
     const groupEl = shadow.querySelector('.agt-topbar-group');
     const btnTrigger = shadow.querySelector('[data-trigger="telemetry"]');
     const slotRing5h = shadow.querySelector('[data-slot="ring-5h"]');
+    const slotPct = shadow.querySelector('[data-slot="tb-pct"]');
     const popoverEl = shadow.querySelector('.agt-popover');
     const tipEl = shadow.querySelector('.agt-tb-tip');
 
@@ -132,7 +156,7 @@
     let period = '7D';
     let selectedDateKey = null;
     let hoveredDateKey = null;
-    let focusArc = null;
+    let isTriggerHovered = false;
 
     let quotaState = { data: null, loading: false, error: null };
     let todayData = null;
@@ -177,37 +201,24 @@
     }
 
     function syncArcFocusDom() {
-      const activeFocus = isPopupBlockingTips() ? null : focusArc;
-      const applyState = (el, key) => {
-        if (!el) return;
-        if (activeFocus === key) {
-          el.setAttribute('data-hovered', 'true');
-          el.removeAttribute?.('data-muted');
-        } else if (activeFocus) {
-          el.removeAttribute?.('data-hovered');
-          el.setAttribute('data-muted', 'true');
-        } else {
-          el.removeAttribute?.('data-hovered');
-          el.removeAttribute?.('data-muted');
-        }
-      };
-      applyState(slotRing5h?.querySelector?.('[data-arc="5h"]'), '5h');
-      applyState(slotRing5h?.querySelector?.('[data-arc="7d"]'), '7d');
+      const activeHover = isTriggerHovered && !isPopupBlockingTips();
+      for (const key of ['5h', '7d']) {
+        const el = slotRing5h?.querySelector?.(`[data-arc="${key}"]`);
+        if (!el) continue;
+        if (activeHover) el.setAttribute('data-hovered', 'true');
+        else el.removeAttribute?.('data-hovered');
+      }
     }
 
-    function buildCapsuleTipText(arc) {
+    function buildCapsuleTipText() {
       const q = quotaState.data;
       const w5 = q?.summaryRings?.window5h || null;
       const w7 = q?.summaryRings?.window7d || null;
-      const has5 = w5 && w5.percent !== null && w5.percent !== undefined;
-      const has7 = w7 && w7.percent !== null && w7.percent !== undefined;
-      if (arc === '7d') {
-        if (has7) return `Weekly · ${w7.percent}% left`;
-        if (has5) return `5-hour · ${w5.percent}% left`;
-      } else {
-        if (has5) return `5-hour · ${w5.percent}% left`;
-        if (has7) return `Weekly · ${w7.percent}% left`;
-      }
+      const has5 = w5 && w5.percent !== null && w5.percent !== undefined && Number.isFinite(Number(w5.percent));
+      const has7 = w7 && w7.percent !== null && w7.percent !== undefined && Number.isFinite(Number(w7.percent));
+      if (has5 && has7) return `5h ${Math.round(Number(w5.percent))}% · Weekly ${Math.round(Number(w7.percent))}%`;
+      if (has5) return `5h ${Math.round(Number(w5.percent))}% left`;
+      if (has7) return `Weekly ${Math.round(Number(w7.percent))}% left`;
       if (todayData && todayData.totalTokens !== null && todayData.totalTokens !== undefined) {
         return `Today · ${styles.formatTokensCompact(todayData.totalTokens)}`;
       }
@@ -215,23 +226,96 @@
     }
 
     function hideTriggerTip() {
-      const hadFocus = focusArc !== null;
-      focusArc = null;
-      if (hadFocus) syncArcFocusDom();
+      const hadHover = isTriggerHovered;
+      isTriggerHovered = false;
+      if (hadHover) syncArcFocusDom();
+      tipEl?.removeAttribute?.('data-native-tb');
       uiKit.hideTooltipEl(tipEl);
     }
 
-    function showTriggerTip(nextFocus) {
+    function getTriggerTipAnchorRect() {
+      const base = getTriggerAnchorRect();
+      if (!base) return null;
+      const baseCy = (base.top + base.bottom) / 2;
+      const baseCx = (base.left + base.right) / 2;
+
+      const rowEl = host?.parentElement;
+      if (rowEl && rowEl.children) {
+        for (let i = 0; i < rowEl.children.length; i++) {
+          const sib = rowEl.children[i];
+          if (!sib || sib === host || sib.hidden) continue;
+          const btn =
+            sib.tagName === 'BUTTON'
+              ? sib
+              : typeof sib.querySelector === 'function'
+                ? sib.querySelector('button')
+                : null;
+          if (!btn || btn.hidden || btn.getAttribute?.('aria-hidden') === 'true') continue;
+          const sRect = btn.getBoundingClientRect?.();
+          if (!sRect || sRect.width <= 0 || sRect.height <= 0) continue;
+          const sCy = (sRect.top + sRect.bottom) / 2;
+          if (Math.abs(sCy - baseCy) <= 6) {
+            return {
+              left: base.left,
+              right: base.right,
+              width: base.width,
+              top: sRect.top,
+              bottom: sRect.bottom,
+              height: sRect.height
+            };
+          }
+        }
+      }
+
+      if (groupEl) {
+        const gRect = groupEl.getBoundingClientRect?.();
+        if (gRect && gRect.width > 0 && gRect.height > 0) {
+          const gCx = (gRect.left + gRect.right) / 2;
+          const gCy = (gRect.top + gRect.bottom) / 2;
+          if (Math.abs(gCx - baseCx) <= 4 && Math.abs(gCy - baseCy) <= 4) {
+            return {
+              left: base.left,
+              right: base.right,
+              width: base.width,
+              top: gRect.top,
+              bottom: gRect.bottom,
+              height: gRect.height
+            };
+          }
+        }
+      }
+
+      const slotH = Math.max(28, base.height || 0);
+      return {
+        left: base.left,
+        right: base.right,
+        width: base.width,
+        top: baseCy - slotH / 2,
+        bottom: baseCy + slotH / 2,
+        height: slotH
+      };
+    }
+
+    function showTriggerTip() {
       if (!tipEl || isPopupBlockingTips()) {
         hideTriggerTip();
         return;
       }
-      const prevFocus = focusArc;
-      focusArc = nextFocus === '7d' ? '7d' : '5h';
-      if (prevFocus !== focusArc) syncArcFocusDom();
+      const prevHover = isTriggerHovered;
+      isTriggerHovered = true;
+      if (!prevHover) syncArcFocusDom();
 
-      const text = buildCapsuleTipText(focusArc);
-      uiKit.showAnchoredTooltip(tipEl, btnTrigger, text, win, { topThreshold: 48, maxEstWidth: 260 });
+      const text = buildCapsuleTipText();
+      const anchorRect = getTriggerTipAnchorRect();
+      tipEl.setAttribute('data-native-tb', 'true');
+      uiKit.showAnchoredTooltip(tipEl, btnTrigger, text, win, {
+        anchorRect,
+        side: 'bottom',
+        sideOffset: 6,
+        edgePad: 6,
+        roundByDpr: true,
+        maxEstWidth: 320
+      });
     }
 
     function syncTriggerTooltip() {
@@ -256,14 +340,40 @@
       const label = parts.length ? parts.join(' | ') : 'Quota & Usage';
       btnTrigger.setAttribute('aria-label', label);
       btnTrigger.removeAttribute?.('title');
-      if (focusArc && !isPopupBlockingTips()) showTriggerTip(focusArc);
+      if (isTriggerHovered && !isPopupBlockingTips()) showTriggerTip();
+    }
+
+    function getTriggerAnchorRect() {
+      const rawRect = btnTrigger?.getBoundingClientRect?.();
+      if (!rawRect || (rawRect.width === 0 && rawRect.height === 0)) return null;
+      const unscaled = uiKit.getUnscaledRect(btnTrigger, win) || rawRect;
+      if (unscaled !== rawRect && groupEl) {
+        const gRect = groupEl.getBoundingClientRect?.();
+        if (gRect && gRect.width > 0) {
+          const rawCx = (rawRect.left + rawRect.right) / 2;
+          const gCx = (gRect.left + gRect.right) / 2;
+          if (Math.abs(gCx - rawCx) < 1) {
+            const h = Number(btnTrigger?.offsetHeight) > 0 ? Number(btnTrigger.offsetHeight) : unscaled.height;
+            const cy = (gRect.top + gRect.bottom) / 2;
+            return {
+              left: gRect.left,
+              right: gRect.right,
+              top: cy - h / 2,
+              bottom: cy + h / 2,
+              width: gRect.width,
+              height: h
+            };
+          }
+        }
+      }
+      return unscaled;
     }
 
     function reposition() {
       if (!isOpen || !popoverEl) return;
-      const rect = btnTrigger?.getBoundingClientRect?.();
+      const rect = getTriggerAnchorRect();
       const vw = win?.innerWidth || 1200;
-      if (!rect || (rect.width === 0 && rect.height === 0)) return;
+      if (!rect) return;
       const panelW = 388;
       const isLeftAligned = placement === 'left' || placement === 'after-title';
       const desiredLeft = isLeftAligned ? rect.left : rect.right - panelW;
@@ -458,13 +568,14 @@
 
     function renderHeatmapDetailLine(heatmap) {
       const targetKey = hoveredDateKey || selectedDateKey;
-      if (!targetKey) return '<span class="agt-dim">Hover a day · click to filter</span>';
+      if (!targetKey) return '<span class="agt-dim">Hover or click a day</span>';
       const day = (heatmap || []).find((d) => d.dateKey === targetKey);
       if (!day) return '';
       const costStr = day.totalTokens === 0
         ? '$0.00'
         : styles.formatUsd(day.costUsd, { isPriced: day.costUsd !== null, hasUnpriced: day.hasUnpriced });
-      return `<span class="agt-num">${styles.escapeHtml(styles.formatDateShort(day.dateKey))} · ${styles.formatTokensCompact(day.totalTokens)} tokens · ${styles.escapeHtml(costStr)}</span>`;
+      const chatPart = day.sessionCount > 0 ? ` · ${day.sessionCount} ${day.sessionCount === 1 ? 'chat' : 'chats'}` : '';
+      return `<span class="agt-num">${styles.escapeHtml(styles.formatDateShort(day.dateKey))} · ${styles.formatTokensCompact(day.totalTokens)} · ${styles.escapeHtml(costStr)}${styles.escapeHtml(chatPart)}</span>`;
     }
 
     function renderUsageBody() {
@@ -475,43 +586,153 @@
       if (!report) return `<div class="agt-sec agt-muted">No usage data</div>`;
 
       const sum = report.summary || {};
+      const hm = report.heatmap || [];
+      const selectedDay = selectedDateKey ? hm.find((d) => d.dateKey === selectedDateKey) : null;
+
+      const ledgerTokens = selectedDay ? selectedDay.totalTokens || 0 : sum.tokens || 0;
+      const ledgerEstUsd = selectedDay
+        ? selectedDay.totalTokens === 0
+          ? 0
+          : selectedDay.costUsd !== undefined
+            ? selectedDay.costUsd
+            : sum.estUsd
+        : sum.estUsd;
+      const ledgerHasUnpriced = selectedDay ? Boolean(selectedDay.hasUnpriced) : Boolean(sum.hasUnpriced);
+      const ledgerCostStr = styles.formatUsd(ledgerEstUsd, {
+        isPriced: ledgerEstUsd !== null && ledgerEstUsd !== undefined,
+        hasUnpriced: ledgerHasUnpriced
+      });
+      const isLedgerUnpriced = ledgerCostStr === 'Unpriced';
+
+      const metaBits = [];
+      if (selectedDay) {
+        metaBits.push(styles.formatDateShort(selectedDay.dateKey));
+        if (selectedDay.sessionCount > 0) {
+          metaBits.push(`${selectedDay.sessionCount} ${selectedDay.sessionCount === 1 ? 'chat' : 'chats'}`);
+        }
+        if (selectedDay.modelTimeMs > 0) metaBits.push(styles.formatDurationHm(selectedDay.modelTimeMs));
+      } else {
+        if (sum.activeChats > 0) metaBits.push(`${sum.activeChats} ${sum.activeChats === 1 ? 'chat' : 'chats'}`);
+        if (sum.activeDays > 0) metaBits.push(`${sum.activeDays} active ${sum.activeDays === 1 ? 'day' : 'days'}`);
+        if (sum.modelTimeMs > 0) metaBits.push(styles.formatDurationHm(sum.modelTimeMs));
+      }
+      if (!metaBits.length) metaBits.push(period === 'ALL' ? 'All recorded history' : period === '30D' ? 'Last 30 days' : 'Last 7 days');
+
+      let ledgerHitRate = null;
+      let ledgerSplitTip = '';
+      if (selectedDay) {
+        const dIn = selectedDay.inputTokens || 0;
+        const dCache = selectedDay.cacheReadTokens || 0;
+        const dOut = selectedDay.outputTokens || 0;
+        if (dIn + dCache > 0) ledgerHitRate = dCache / (dIn + dCache);
+        if (dIn + dCache + dOut > 0) {
+          ledgerSplitTip = `Cache ${styles.formatTokensCompact(dCache)} · Input ${styles.formatTokensCompact(dIn)} · Output ${styles.formatTokensCompact(dOut)}`;
+        }
+      } else {
+        if (sum.cacheHitRate !== null && sum.cacheHitRate !== undefined && Number.isFinite(Number(sum.cacheHitRate))) {
+          ledgerHitRate = Number(sum.cacheHitRate);
+        }
+        if ((sum.cacheReadTokens || 0) + (sum.inputTokens || 0) + (sum.outputTokens || 0) > 0) {
+          ledgerSplitTip = `Cache ${styles.formatTokensCompact(sum.cacheReadTokens || 0)} · Input ${styles.formatTokensCompact(sum.inputTokens || 0)} · Output ${styles.formatTokensCompact(sum.outputTokens || 0)}`;
+        }
+      }
+      const hitHtml =
+        ledgerHitRate !== null
+          ? `<span class="agt-u-hit agt-ice agt-num"${ledgerSplitTip ? ` data-tip="${styles.escapeHtml(ledgerSplitTip)}"` : ''}>Hit ${styles.formatPercent(ledgerHitRate, 1)}</span>`
+          : '';
+
+      const todayTok = report.today?.totalTokens ?? 0;
+      const todayHasCost = report.today && report.today.costUsd !== undefined && report.today.costUsd !== null && todayTok > 0;
+      const todaySub = todayHasCost
+        ? `~${styles.formatUsd(report.today.costUsd, { isPriced: true, hasUnpriced: Boolean(report.today.hasUnpriced) })}`
+        : 'today';
       const dailyAvgVal = sum.dailyAvgTokens !== undefined ? sum.dailyAvgTokens : sum.avg7dTokens;
       const dailyTimeVal = sum.activeDailyTimeMs !== undefined ? sum.activeDailyTimeMs : sum.dailyTimeMs;
+      const dailyAvgSub =
+        dailyTimeVal !== null && dailyTimeVal !== undefined && Number(dailyTimeVal) > 0
+          ? `${styles.formatDurationHm(dailyTimeVal)} / day`
+          : 'per active day';
+      const perChatSub =
+        sum.activeChats > 0 ? `across ${sum.activeChats} ${sum.activeChats === 1 ? 'chat' : 'chats'}` : 'per session';
+
       const summaryHtml = `
-        <div class="agt-sec agt-summary-5">
-          <div class="agt-kpi-row-2">
-            <div class="agt-stat-cell" data-hero="true"><div class="agt-stat-lbl">Tokens</div><div class="agt-stat-val agt-num">${styles.formatTokensOneDecimal(sum.tokens)}</div></div>
-            <div class="agt-stat-cell" data-hero="true"><div class="agt-stat-lbl">Est. Cost</div><div class="agt-stat-val agt-num">${styles.escapeHtml(styles.formatUsd(sum.estUsd, { isPriced: sum.estUsd !== null, hasUnpriced: sum.hasUnpriced }))}</div></div>
+        <div class="agt-sec agt-u-ledger">
+          <div class="agt-u-hero-main">
+            <div class="agt-u-hero-tok">
+              <span class="agt-u-hero-big agt-num">${styles.formatTokensOneDecimal(ledgerTokens)}</span>
+              <span class="agt-u-hero-unit">tokens</span>
+            </div>
+            <div class="agt-u-hero-cost">
+              ${isLedgerUnpriced ? '' : '<span class="agt-est-tag">Est. Cost</span>'}
+              <span class="agt-u-hero-usd agt-num"${isLedgerUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(ledgerCostStr)}</span>
+            </div>
           </div>
-          <div class="agt-kpi-row-3">
-            <div class="agt-stat-cell"><div class="agt-stat-lbl">Daily Avg</div><div class="agt-stat-val agt-num">${styles.formatTokensOneDecimal(dailyAvgVal)}</div></div>
-            <div class="agt-stat-cell"><div class="agt-stat-lbl">Per Chat</div><div class="agt-stat-val agt-num">${styles.formatTokensOneDecimal(sum.avgPerChatTokens)}</div></div>
-            <div class="agt-stat-cell"><div class="agt-stat-lbl">Daily Time</div><div class="agt-stat-val agt-num">${styles.formatDurationHm(dailyTimeVal)}</div></div>
+          <div class="agt-u-hero-sub">
+            <span class="agt-muted agt-num">${styles.escapeHtml(metaBits.join(' · '))}</span>
+            ${hitHtml}
+          </div>
+          <div class="agt-u-rhythm">
+            <div class="agt-u-rhythm-col">
+              <span class="agt-u-rhythm-lbl">Today</span>
+              <span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(todayTok)}</span>
+              <span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(todaySub)}</span>
+            </div>
+            <div class="agt-u-rhythm-col">
+              <span class="agt-u-rhythm-lbl">Daily Avg</span>
+              <span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(dailyAvgVal)}</span>
+              <span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(dailyAvgSub)}</span>
+            </div>
+            <div class="agt-u-rhythm-col">
+              <span class="agt-u-rhythm-lbl">Per Chat</span>
+              <span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(sum.avgPerChatTokens)}</span>
+              <span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(perChatSub)}</span>
+            </div>
           </div>
         </div>
       `;
 
       const palette = currentPalette;
-      const dotsHtml = (report.heatmap || [])
-        .map((d) => {
+      const maxDayTok = hm.reduce((m, d) => Math.max(m, d.totalTokens || 0), 0);
+      const sevenDayCutoffIdx = Math.max(0, hm.length - 7);
+      const dotsHtml = hm
+        .map((d, idx) => {
           const color = palette.heatmapRamp[d.level] || palette.heatmapRamp[0];
           const isSel = selectedDateKey === d.dateKey;
-          return `<button type="button" class="agt-heat-dot" data-date="${styles.escapeHtml(d.dateKey)}" data-selected="${String(isSel)}" style="background:${color}" title="${styles.escapeHtml(d.dateKey)}"></button>`;
+          const inPeriod = period === '7D' ? idx >= sevenDayCutoffIdx : true;
+          const barH = d.totalTokens > 0 && maxDayTok > 0 ? Math.max(16, Math.round((d.totalTokens / maxDayTok) * 100)) : 8;
+          return `<button type="button" class="agt-heat-dot" data-date="${styles.escapeHtml(d.dateKey)}" data-in-period="${String(inPeriod)}" data-selected="${String(isSel)}" title="${styles.escapeHtml(d.dateKey)}"><span class="agt-heat-bar" style="height:${barH}%;background:${color}"></span></button>`;
         })
         .join('');
+      const axisHtml =
+        hm.length >= 2
+          ? `<div class="agt-heat-axis agt-num"><span>${styles.escapeHtml(styles.formatDateShort(hm[0].dateKey))}</span><span>Today</span></div>`
+          : '';
 
-      const maxModelTok = (report.byModel || []).reduce((m, r) => Math.max(m, r.totalTokens), 0);
-      const modelsHtml = (report.byModel || []).length
-        ? report.byModel
+      const byModel = report.byModel || [];
+      const totalModelTok = byModel.reduce((s, r) => s + (r.totalTokens || 0), 0);
+      const modelsHtml = byModel.length
+        ? byModel
             .map((m) => {
-              const barW = maxModelTok > 0 ? Math.max(3, Math.round((m.totalTokens / maxModelTok) * 100)) : 0;
+              const share =
+                m.shareRatio !== undefined && Number.isFinite(Number(m.shareRatio))
+                  ? Number(m.shareRatio)
+                  : totalModelTok > 0
+                    ? (m.totalTokens || 0) / totalModelTok
+                    : 0;
+              const sharePct = Math.round(share * 100);
+              const barW = m.totalTokens > 0 ? Math.max(2, sharePct) : 0;
               const usdStr = styles.formatUsd(m.costUsd, { isPriced: m.isPriced });
               const isUnpriced = usdStr === 'Unpriced';
+              const tipBits = [];
+              if (m.callCount > 0) tipBits.push(`${m.callCount} ${m.callCount === 1 ? 'call' : 'calls'}`);
+              if (m.sessionCount > 0) tipBits.push(`${m.sessionCount} ${m.sessionCount === 1 ? 'chat' : 'chats'}`);
+              const tipAttr = tipBits.length ? ` data-tip="${styles.escapeHtml(tipBits.join(' · '))}"` : '';
               return `
-                <div class="agt-model-row">
+                <div class="agt-model-row"${tipAttr}>
                   <div class="agt-model-top">
                     <span>${styles.escapeHtml(m.displayName)}</span>
                     <span class="agt-usage-meta agt-num">
+                      <span class="agt-u-share">${sharePct}%</span>
                       <span class="agt-u-tok">${styles.formatTokensOneDecimal(m.totalTokens)}</span>
                       <span class="agt-u-usd"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</span>
                     </span>
@@ -521,24 +742,28 @@
               `;
             })
             .join('')
-        : '<div class="agt-muted">No model activity in period</div>';
+        : '<div class="agt-muted">No model activity in selection</div>';
 
-      const topHtml = (report.topSessions || []).length
-        ? report.topSessions
+      const nowMs = Date.now();
+      const topList = report.topSessions || [];
+      const topHtml = topList.length
+        ? topList
             .map((t) => {
-              const subTag = t.subagentCount > 0 ? ` · +${t.subagentCount} sub` : '';
+              const subTag = t.subagentCount > 0 ? ` · ${t.subagentCount} sub` : '';
+              const ageStr = t.lastActiveMs ? styles.formatRelativeAge(t.lastActiveMs, nowMs) : '';
+              const ageTag = ageStr && ageStr !== '—' ? ` · ${ageStr}` : '';
               const usdStr = styles.formatUsd(t.costUsd, { isPriced: t.isPriced, hasUnpriced: t.hasUnpriced });
               const isUnpriced = usdStr === 'Unpriced';
               return `
                 <div class="agt-top-item">
                   <div class="agt-top-main">
                     <div class="agt-top-title" title="${styles.escapeHtml(t.title)}">${styles.escapeHtml(t.title)}</div>
-                    <div class="agt-top-sub">${styles.escapeHtml(t.primaryModel?.displayName || 'Unknown')}${subTag}</div>
+                    <div class="agt-top-sub">${styles.escapeHtml(t.primaryModel?.displayName || 'Unknown')}${styles.escapeHtml(subTag)}${styles.escapeHtml(ageTag)}</div>
                   </div>
-                  <span class="agt-usage-meta agt-num">
-                    <span class="agt-u-tok">${styles.formatTokensOneDecimal(t.totalTokens)}</span>
-                    <span class="agt-u-usd"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</span>
-                  </span>
+                  <div class="agt-top-side agt-num">
+                    <div class="agt-top-tok">${styles.formatTokensOneDecimal(t.totalTokens)}</div>
+                    <div class="agt-top-cost"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</div>
+                  </div>
                 </div>
               `;
             })
@@ -553,17 +778,18 @@
         ${summaryHtml}
         <div class="agt-sec">
           <div class="agt-sec-head">
-            <span>Token Activity</span>
-            <span class="agt-sec-head-muted" data-slot="heat-detail">${renderHeatmapDetailLine(report.heatmap)}</span>
+            <span>Daily Activity</span>
+            <span class="agt-sec-head-actions"><span class="agt-sec-head-muted" data-slot="heat-detail">${renderHeatmapDetailLine(hm)}</span>${dayFilterPill}</span>
           </div>
           <div class="agt-dots">${dotsHtml}</div>
+          ${axisHtml}
         </div>
         <div class="agt-sec">
-          <div class="agt-sec-head"><span>Model Breakdown</span><span class="agt-sec-head-actions">${dayFilterPill}<span class="agt-est-tag">Est. Cost (USD)</span></span></div>
+          <div class="agt-sec-head"><span>Models</span><span class="agt-sec-head-muted agt-num">${byModel.length ? `${byModel.length} used` : ''}</span></div>
           <div class="agt-model-list">${modelsHtml}</div>
         </div>
         <div class="agt-sec">
-          <div class="agt-sec-head"><span>Top 3 Sessions</span>${dayFilterPill}</div>
+          <div class="agt-sec-head"><span>Top Sessions</span><span class="agt-sec-head-muted">incl. subagents</span></div>
           <div class="agt-top-list">${topHtml}</div>
         </div>
       `;
@@ -632,26 +858,12 @@
         return;
       }
       if (e?.pointerType === 'touch') return;
-      const rect = btnTrigger?.getBoundingClientRect?.();
-      let nextArc = '5h';
-      if (rect && rect.height > 0 && e && Number.isFinite(e.clientY)) {
-        if (rect.width > 0 && Number.isFinite(e.clientX)) {
-          const x = ((e.clientX - rect.left) / rect.width) * 32 - 16;
-          const y = ((e.clientY - rect.top) / rect.height) * 32 - 16;
-          const deg = Math.abs((180 * Math.atan2(x, -y)) / Math.PI);
-          if (deg <= 60) nextArc = '5h';
-          else if (deg >= 72) nextArc = '7d';
-          else nextArc = focusArc || (y >= 0 ? '7d' : '5h');
-        } else {
-          nextArc = e.clientY >= rect.top + rect.height / 2 ? '7d' : '5h';
-        }
-      }
-      showTriggerTip(nextArc);
+      showTriggerTip();
     }
 
     btnTrigger.addEventListener('click', () => openPanelNamed(null));
+    btnTrigger.addEventListener('pointerenter', handleTriggerPointerHover);
     btnTrigger.addEventListener('pointerover', handleTriggerPointerHover);
-    btnTrigger.addEventListener('pointermove', handleTriggerPointerHover);
     btnTrigger.addEventListener('pointerout', (e) => {
       if (!e?.relatedTarget || !btnTrigger.contains?.(e.relatedTarget)) hideTriggerTip();
     });
@@ -725,6 +937,7 @@
       const tipOwner = el?.closest?.('[data-tip]');
       const text = tipOwner?.getAttribute?.('data-tip');
       if (text) {
+        tipEl?.removeAttribute?.('data-native-tb');
         uiKit.showAnchoredTooltip(tipEl, tipOwner, text, win, {
           topThreshold: 44,
           maxEstWidth: 320,
@@ -764,17 +977,32 @@
       const palette = currentPalette;
       const w5 = quotaState.data?.summaryRings?.window5h || null;
       const w7 = quotaState.data?.summaryRings?.window7d || null;
+      const tightestPct = resolveTightestPercent(w5, w7);
+      const pillTone = getQuotaTone(tightestPct);
       uiKit.setHtml(
         slotRing5h,
         styles.buildDualArcGaugeSvg({
-          size: 24,
           fraction5h: w5 ? w5.remainingFraction : 0,
           fraction7d: w7 ? w7.remainingFraction : 0,
+          tone5h: getQuotaTone(w5?.percent ?? null),
+          tone7d: getQuotaTone(w7?.percent ?? null),
           color5h: getQuotaColor(w5?.percent ?? null, palette),
           color7d: getQuotaColor(w7?.percent ?? null, palette),
-          focusArc: isPopupBlockingTips() ? null : focusArc
+          hovered: isTriggerHovered && !isPopupBlockingTips()
         })
       );
+      if (slotPct) {
+        if (tightestPct !== null) {
+          slotPct.textContent = `${tightestPct}%`;
+          slotPct.hidden = false;
+          btnTrigger.setAttribute('data-has-pct', 'true');
+        } else {
+          slotPct.textContent = '';
+          slotPct.hidden = true;
+          btnTrigger.setAttribute('data-has-pct', 'false');
+        }
+      }
+      btnTrigger.setAttribute('data-alert', pillTone);
       syncTriggerTooltip();
     }
 

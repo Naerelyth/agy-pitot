@@ -131,31 +131,31 @@
       }
 
       const nodes = Array.from(doc.querySelectorAll('[data-testid="subagent-node"][data-cascade-id]') || []);
-      const activeNodeIds = new Set();
+      const activeNodes = new Set();
       for (const node of nodes) {
         const subId = (node.getAttribute?.('data-cascade-id') || '').trim();
         const item = subId ? itemsById.get(subId) : null;
         if (!item) continue;
-        activeNodeIds.add(subId);
+        activeNodes.add(node);
 
-        let badge = timelineBadges.get(subId);
+        let badge = timelineBadges.get(node);
         if (!badge) {
           badge = composerBar.createSubagentTimelineBadge({
             doc,
             theme: currentTheme,
             palette: currentPalette
           });
-          timelineBadges.set(subId, badge);
+          timelineBadges.set(node, badge);
         }
         if (badge.host.parentElement !== node) node.appendChild(badge.host);
         badge.setTheme?.(currentTheme, currentPalette);
         badge.update(item);
       }
 
-      for (const [subId, badge] of timelineBadges.entries()) {
-        if (!activeNodeIds.has(subId) || !badge.host.isConnected) {
+      for (const [nodeKey, badge] of timelineBadges.entries()) {
+        if (!activeNodes.has(nodeKey) || !badge.host.isConnected) {
           badge.dispose();
-          timelineBadges.delete(subId);
+          timelineBadges.delete(nodeKey);
         }
       }
     }
@@ -378,9 +378,9 @@
     function syncTopbarAnchor() {
       const topAnchor = findTopbarAnchor(doc, win);
       if (!topAnchor || !topAnchor.container) return;
-      const { container, beforeNode = null, placement } = topAnchor;
+      const { container, beforeNode = null, placement, appendEnd = false } = topAnchor;
       topbar.setPlacement?.(placement);
-      if (placement === 'left' || placement === 'after-title') {
+      if (placement === 'left' || placement === 'after-title' || appendEnd) {
         if (topbar.host.parentElement !== container || topbar.host.nextSibling !== null) {
           container.appendChild(topbar.host);
         }

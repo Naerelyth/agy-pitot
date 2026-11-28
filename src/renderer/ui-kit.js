@@ -83,6 +83,71 @@
     tipEl.textContent = '';
   }
 
+  function parseScale2d(transformStr) {
+    if (!transformStr || transformStr === 'none') return null;
+    const m2d = String(transformStr).match(
+      /^matrix\(\s*([+-]?\d*\.?\d+(?:e[+-]?\d+)?)\s*,\s*([+-]?\d*\.?\d+(?:e[+-]?\d+)?)\s*,\s*([+-]?\d*\.?\d+(?:e[+-]?\d+)?)\s*,\s*([+-]?\d*\.?\d+(?:e[+-]?\d+)?)/i
+    );
+    if (m2d) {
+      const sx = Math.hypot(Number(m2d[1]), Number(m2d[2]));
+      const sy = Math.hypot(Number(m2d[3]), Number(m2d[4]));
+      if (sx > 0 && sy > 0) return { sx, sy };
+    }
+    const mScale = String(transformStr).match(
+      /^scale\(\s*([+-]?\d*\.?\d+(?:e[+-]?\d+)?)(?:\s*,\s*([+-]?\d*\.?\d+(?:e[+-]?\d+)?))?\s*\)/i
+    );
+    if (mScale) {
+      const sx = Math.abs(Number(mScale[1]));
+      const sy = mScale[2] !== undefined ? Math.abs(Number(mScale[2])) : sx;
+      if (sx > 0 && sy > 0) return { sx, sy };
+    }
+    return null;
+  }
+
+  function getUnscaledRect(el, win) {
+    const rect = el?.getBoundingClientRect?.();
+    if (!rect || (rect.width === 0 && rect.height === 0)) return rect || null;
+    let w = rect.width;
+    let h = rect.height;
+    let unscaled = false;
+    try {
+      const tf = win?.getComputedStyle?.(el)?.transform || '';
+      const sc = parseScale2d(tf);
+      if (sc && (Math.abs(sc.sx - 1) > 1e-4 || Math.abs(sc.sy - 1) > 1e-4)) {
+        w = rect.width / sc.sx;
+        h = rect.height / sc.sy;
+        unscaled = true;
+      }
+    } catch {}
+    if (!unscaled) {
+      const ow = Number(el?.offsetWidth) || 0;
+      const oh = Number(el?.offsetHeight) || 0;
+      if (ow > 0 && oh > 0 && (Math.abs(ow - rect.width) > 0.75 || Math.abs(oh - rect.height) > 0.75)) {
+        w = ow;
+        h = oh;
+        unscaled = true;
+      }
+    }
+    if (!unscaled) return rect;
+    const cx = (rect.left + rect.right) / 2;
+    const cy = (rect.top + rect.bottom) / 2;
+    return {
+      left: cx - w / 2,
+      right: cx + w / 2,
+      top: cy - h / 2,
+      bottom: cy + h / 2,
+      width: w,
+      height: h
+    };
+  }
+
+  function roundByDevicePixel(value, win, enabled) {
+    if (!enabled) return Math.round(value);
+    const dpr = Number(win?.devicePixelRatio);
+    if (!Number.isFinite(dpr) || dpr <= 0) return Math.round(value);
+    return Math.round(value * dpr) / dpr;
+  }
+
   function showAnchoredTooltip(
     tipEl,
     targetEl,
@@ -90,7 +155,12 @@
     win,
     {
       topThreshold = 48,
+      side = null,
+      align = 'center',
       sideOffset = 6,
+      edgePad = 8,
+      roundByDpr = false,
+      anchorRect = null,
       maxEstWidth = 360,
       isHtml = false,
       preferSide = false,
@@ -99,10 +169,11 @@
       estHeight = 148
     } = {}
   ) {
-    if (!tipEl || !targetEl || !content) return;
+    if (!tipEl || (!targetEl && !anchorRect) || !content) return;
     const vw = win?.innerWidth || 1200;
     const vh = win?.innerHeight || 800;
-    const effMaxW = Math.max(120, Math.min(maxEstWidth, vw - 16));
+    const clampPad = Number.isFinite(Number(edgePad)) ? Math.max(0, Number(edgePad)) : 8;
+    const effMaxW = Math.max(120, Math.min(maxEstWidth, vw - clampPad * 2));
 
     if (isHtml) {
       if (tipEl.style) tipEl.style.maxWidth = '';
@@ -131,7 +202,7 @@
       }
     }
 
-    const rect = targetEl.getBoundingClientRect?.();
+    const rect = anchorRect || getUnscaledRect(targetEl, win);
     if (rect && (rect.width > 0 || rect.height > 0)) {
       const tipRect = tipEl.getBoundingClientRect?.();
       const isMultiline = tipEl.getAttribute('data-multiline') === 'true';
@@ -161,9 +232,9 @@
         if (spaceRight >= tipW || spaceLeft >= tipW) {
           const left = spaceRight >= tipW ? refRect.right + 8 : refRect.left - tipW - 8;
           const top = Math.max(8, Math.min(Math.max(8, vh - tipH - 8), rect.top - 6));
-          tipEl.style.left = `${Math.round(left)}px`;
+          tipEl.style.left = `${roundByDevicePixel(left, win, roundByDpr)}px`;
           tipEl.style.right = 'auto';
-          tipEl.style.top = `${Math.round(top)}px`;
+          tipEl.style.top = `${roundByDevicePixel(top, win, roundByDpr)}px`;
           tipEl.style.bottom = 'auto';
           placedSide = true;
         }
@@ -171,24 +242,31 @@
 
       if (!placedSide) {
         const vOffset = Number.isFinite(Number(sideOffset)) ? Number(sideOffset) : 6;
-        let minLeft = 8;
-        let maxLeft = Math.max(8, vw - tipW - 8);
+        let minLeft = clampPad;
+        let maxLeft = Math.max(clampPad, vw - tipW - clampPad);
         if (!preferSide && hasContainerRect) {
-          const cMin = Math.max(minLeft, cRect.left + 8);
-          const cMax = Math.min(maxLeft, cRect.right - tipW - 8);
+          const cMin = Math.max(minLeft, cRect.left + clampPad);
+          const cMax = Math.min(maxLeft, cRect.right - tipW - clampPad);
           if (cMax >= cMin) {
             minLeft = cMin;
             maxLeft = cMax;
           }
         }
-        const left = Math.max(minLeft, Math.min(maxLeft, rect.left + (rect.width - tipW) / 2));
-        tipEl.style.left = `${Math.round(left)}px`;
+        const desiredLeft =
+          align === 'end'
+            ? rect.right - tipW
+            : align === 'start'
+              ? rect.left
+              : rect.left + (rect.width - tipW) / 2;
+        const left = Math.max(minLeft, Math.min(maxLeft, desiredLeft));
+        tipEl.style.left = `${roundByDevicePixel(left, win, roundByDpr)}px`;
         tipEl.style.right = 'auto';
-        if (rect.top > topThreshold) {
-          tipEl.style.bottom = `${Math.round(Math.max(6, vh - rect.top + vOffset))}px`;
+        const placeAbove = side === 'top' ? true : side === 'bottom' ? false : rect.top > topThreshold;
+        if (placeAbove) {
+          tipEl.style.bottom = `${roundByDevicePixel(Math.max(6, vh - rect.top + vOffset), win, roundByDpr)}px`;
           tipEl.style.top = 'auto';
         } else {
-          tipEl.style.top = `${Math.round(Math.max(6, rect.bottom + vOffset))}px`;
+          tipEl.style.top = `${roundByDevicePixel(Math.max(6, rect.bottom + vOffset), win, roundByDpr)}px`;
           tipEl.style.bottom = 'auto';
         }
       }
@@ -221,6 +299,7 @@
     setHtml,
     isPopoverOpen,
     syncPopoverLayer,
+    getUnscaledRect,
     hideTooltipEl,
     showAnchoredTooltip,
     syncHostThemeVars,

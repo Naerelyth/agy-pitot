@@ -32,14 +32,14 @@
       tier: 'critical',
       anyOf: true,
       tokens: Object.freeze([
-        'sidebar-toggle',
-        'app-icon-new-conversation-button',
+        'pane-titlebar-toolbar',
         'titlebar-more-actions',
         'toggle-overview-panel',
-        'pane-titlebar-toolbar'
+        'sidebar-toggle',
+        'app-icon-new-conversation-button'
       ]),
       sinceHostVersion: '2.0.0',
-      description: 'Top-left global nav cluster or right titlebar fallback anchor'
+      description: 'Right titlebar status/action cluster or left global nav fallback anchor'
     }),
     Object.freeze({
       id: 'pane_cascade_scope',
