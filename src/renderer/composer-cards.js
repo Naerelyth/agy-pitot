@@ -93,6 +93,210 @@
     return { count: compaction.count, left, right, saved, ringText, tooltip };
   }
 
+  function renderTokenAndPerfBlocks(
+    stats,
+    palette,
+    { cacheWinInlineHtml = '', sectionClass = 'agt-sec', omitEmptyPerf = false } = {}
+  ) {
+    const inputTok = stats.inputTokens || 0;
+    const outputTok = stats.outputTokens || 0;
+    const cacheTok = stats.cacheReadTokens || 0;
+    const sumTok = inputTok + outputTok + cacheTok;
+
+    let wCache = 0;
+    let wInput = 0;
+    let wOutput = 0;
+    if (sumTok > 0) {
+      wOutput = outputTok > 0 ? Math.max(1.5, (outputTok / sumTok) * 100) : 0;
+      const rem = Math.max(0, 100 - wOutput);
+      const promptSum = cacheTok + inputTok;
+      if (promptSum > 0) {
+        wCache = (cacheTok / promptSum) * rem;
+        wInput = (inputTok / promptSum) * rem;
+      }
+    }
+
+    const hasHitRate =
+      stats.cacheHitRate !== null &&
+      stats.cacheHitRate !== undefined &&
+      Number.isFinite(Number(stats.cacheHitRate));
+    const hitTipParts = [];
+    if (hasHitRate) {
+      hitTipParts.push(`Session hit: ${styles.formatPercent(stats.cacheHitRate, 1)}`);
+    }
+    if (stats.lastTurnCacheHitRate !== null && stats.lastTurnCacheHitRate !== undefined) {
+      hitTipParts.push(`Last turn: ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}`);
+    }
+    const hitSpanHtml =
+      hasHitRate || sectionClass === 'agt-sec'
+        ? `<span class="agt-ice agt-hit-val"${hitTipParts.length ? ` data-tip="${styles.escapeHtml(hitTipParts.join(' · '))}"` : ''}>Hit ${styles.formatPercent(stats.cacheHitRate, 1)}</span>`
+        : '';
+
+    const cacheSub =
+      stats.lastTurnCacheHitRate !== null && stats.lastTurnCacheHitRate !== undefined
+        ? `Last ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}`
+        : '';
+    let inputSub = '';
+    let inputTip = '';
+    const surges = stats.cacheMissSurges || 0;
+    const colds = stats.switchColdStarts || 0;
+    if (surges > 0) {
+      inputSub = `${surges} ${surges === 1 ? 'surge' : 'surges'}`;
+      inputTip =
+        colds > 0
+          ? `Cache-miss surges (>=100K uncached): ${surges} · Switch cold starts: ${colds}`
+          : `Cache-miss surges (>=100K uncached): ${surges}`;
+    } else if (colds > 0) {
+      inputSub = `${colds} cold`;
+      inputTip = `Role-switch cold starts: ${colds}`;
+    } else if ((stats.cacheWriteTokens || 0) > 0) {
+      inputSub = `Write ${styles.formatTokensCompact(stats.cacheWriteTokens)}`;
+      inputTip = `Cache write: ${styles.formatTokensOneDecimal(stats.cacheWriteTokens)}`;
+    }
+    const thinkTok = stats.thinkingOutputTokens || 0;
+    const outputSub = thinkTok > 0 ? `Thinking ${styles.formatTokensCompact(thinkTok)}` : '';
+    const outputTip =
+      thinkTok > 0
+        ? `Thinking output: ${styles.formatTokensOneDecimal(thinkTok)}${outputTok > 0 ? ` (${Math.round((thinkTok / outputTok) * 100)}%)` : ''}`
+        : '';
+
+    const hasLatestSpeed =
+      stats.latestSpeedTps !== null &&
+      stats.latestSpeedTps !== undefined &&
+      Number.isFinite(Number(stats.latestSpeedTps)) &&
+      Number(stats.latestSpeedTps) > 0;
+    const hasAvgSpeed =
+      stats.outputSpeedTps !== null &&
+      stats.outputSpeedTps !== undefined &&
+      Number.isFinite(Number(stats.outputSpeedTps)) &&
+      Number(stats.outputSpeedTps) > 0;
+    const hasPeakSpeed =
+      stats.peakSpeedTps !== null &&
+      stats.peakSpeedTps !== undefined &&
+      Number.isFinite(Number(stats.peakSpeedTps)) &&
+      Number(stats.peakSpeedTps) > 0;
+    const hasE2eSpeed =
+      stats.e2eSpeedTps !== null &&
+      stats.e2eSpeedTps !== undefined &&
+      Number.isFinite(Number(stats.e2eSpeedTps)) &&
+      Number(stats.e2eSpeedTps) > 0;
+    const primarySpeedStr = styles.formatSpeedCompact(
+      hasLatestSpeed ? stats.latestSpeedTps : stats.outputSpeedTps
+    );
+    let speedSub = '';
+    if (hasLatestSpeed && hasAvgSpeed) {
+      speedSub = `Avg ${styles.formatSpeedCompact(stats.outputSpeedTps)}`;
+    } else if (hasPeakSpeed) {
+      speedSub = `Peak ${styles.formatSpeedCompact(stats.peakSpeedTps)}`;
+    } else if (hasE2eSpeed) {
+      speedSub = `E2E ${styles.formatSpeedCompact(stats.e2eSpeedTps)}`;
+    }
+    const speedTipParts = [];
+    if (hasLatestSpeed) speedTipParts.push(`Latest: ${styles.formatSpeedCompact(stats.latestSpeedTps)}`);
+    if (hasAvgSpeed || sectionClass === 'agt-sec') {
+      speedTipParts.push(`Avg: ${styles.formatSpeedCompact(stats.outputSpeedTps)}`);
+    }
+    if (hasPeakSpeed) speedTipParts.push(`Peak: ${styles.formatSpeedCompact(stats.peakSpeedTps)}`);
+    if (hasE2eSpeed) speedTipParts.push(`E2E: ${styles.formatSpeedCompact(stats.e2eSpeedTps)}`);
+    const speedTip = speedTipParts.join(' · ');
+
+    const hasP50Ttft = stats.p50TtftMs !== null && stats.p50TtftMs !== undefined;
+    const hasAvgTtft = stats.avgTtftMs !== null && stats.avgTtftMs !== undefined;
+    const primaryTtftStr = styles.formatDurationCompact(hasP50Ttft ? stats.p50TtftMs : stats.avgTtftMs);
+    const ttftSub = hasP50Ttft && hasAvgTtft ? `Avg ${styles.formatDurationCompact(stats.avgTtftMs)}` : '';
+    const ttftTip =
+      hasP50Ttft && hasAvgTtft
+        ? `P50 median: ${styles.formatDurationCompact(stats.p50TtftMs)} · Avg: ${styles.formatDurationCompact(stats.avgTtftMs)}`
+        : '';
+
+    const hasModelTime =
+      stats.modelTimeMs !== null &&
+      stats.modelTimeMs !== undefined &&
+      Number.isFinite(Number(stats.modelTimeMs)) &&
+      (sectionClass === 'agt-sec' || Number(stats.modelTimeMs) > 0);
+    const hasToolTime =
+      stats.toolTimeMs !== null && stats.toolTimeMs !== undefined && Number(stats.toolTimeMs) > 0;
+    const activeTimeMs =
+      hasModelTime || hasToolTime
+        ? (hasModelTime ? Number(stats.modelTimeMs) : 0) + (hasToolTime ? Number(stats.toolTimeMs) : 0)
+        : null;
+    const timeSub = hasToolTime
+      ? `Tools ${styles.formatDurationCompact(stats.toolTimeMs)}`
+      : hasModelTime && Number(stats.modelTimeMs) > 0
+        ? 'Model only'
+        : '';
+    const timeTip = hasToolTime
+      ? `Model: ${styles.formatDurationCompact(stats.modelTimeMs || 0)} · Tools (merged): ${styles.formatDurationCompact(stats.toolTimeMs)}`
+      : hasModelTime && Number(stats.modelTimeMs) > 0
+        ? `Model generation time: ${styles.formatDurationCompact(stats.modelTimeMs)}`
+        : '';
+
+    const tokBlockHtml =
+      sumTok > 0 || sectionClass === 'agt-sec'
+        ? `
+        <div class="${sectionClass}">
+          <div class="agt-sec-head agt-sec-head-muted">
+            <span>Tokens &amp; Cache</span>
+            ${
+              hitSpanHtml || cacheWinInlineHtml
+                ? `<span class="agt-sec-head-meta agt-num">${hitSpanHtml}${cacheWinInlineHtml}</span>`
+                : ''
+            }
+          </div>
+          <div class="agt-stack-bar">
+            <div style="width:${wCache.toFixed(2)}%;background:${palette.iceBlue};"></div>
+            <div style="width:${wInput.toFixed(2)}%;background:${palette.inputSegment};"></div>
+            <div style="width:${wOutput.toFixed(2)}%;background:${palette.contextLevels.orange};"></div>
+          </div>
+          <div class="agt-tok-mix">
+            <div class="agt-tok-col">
+              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cache</span></div>
+              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(cacheTok)}</div>
+              ${cacheSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(cacheSub)}</div>` : ''}
+            </div>
+            <div class="agt-tok-col" ${inputTip ? `data-tip="${styles.escapeHtml(inputTip)}"` : ''}>
+              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>Input</span></div>
+              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(inputTok)}</div>
+              ${inputSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(inputSub)}</div>` : ''}
+            </div>
+            <div class="agt-tok-col" ${outputTip ? `data-tip="${styles.escapeHtml(outputTip)}"` : ''}>
+              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.contextLevels.orange};"></span><span>Output</span></div>
+              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(outputTok)}</div>
+              ${outputSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(outputSub)}</div>` : ''}
+            </div>
+          </div>
+        </div>`
+        : '';
+
+    const hasAnyPerf =
+      hasLatestSpeed || hasAvgSpeed || hasP50Ttft || hasAvgTtft || (activeTimeMs !== null && activeTimeMs > 0);
+    const perfBlockHtml =
+      !omitEmptyPerf || hasAnyPerf
+        ? `
+        <div class="${sectionClass}">
+          <div class="agt-tri-row">
+            <div class="agt-tri-cell" ${speedTip ? `data-tip="${styles.escapeHtml(speedTip)}"` : ''}>
+              <div class="agt-tri-lbl"><span>Speed</span></div>
+              <div class="agt-tri-val agt-num">${styles.escapeHtml(primarySpeedStr)}</div>
+              ${speedSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(speedSub)}</div>` : ''}
+            </div>
+            <div class="agt-tri-cell" ${ttftTip ? `data-tip="${styles.escapeHtml(ttftTip)}"` : ''}>
+              <div class="agt-tri-lbl"><span>TTFT</span></div>
+              <div class="agt-tri-val agt-num">${styles.escapeHtml(primaryTtftStr)}</div>
+              ${ttftSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(ttftSub)}</div>` : ''}
+            </div>
+            <div class="agt-tri-cell" ${timeTip ? `data-tip="${styles.escapeHtml(timeTip)}"` : ''}>
+              <div class="agt-tri-lbl"><span>Active Time</span></div>
+              <div class="agt-tri-val agt-num">${styles.escapeHtml(styles.formatDurationCompact(activeTimeMs))}</div>
+              ${timeSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(timeSub)}</div>` : ''}
+            </div>
+          </div>
+        </div>`
+        : '';
+
+    return `${tokBlockHtml}${perfBlockHtml}`;
+  }
+
   function renderSessionCard({ sessionData, palette, isSubagentCard }) {
     const main = sessionData?.main;
     if (!main) {
@@ -185,125 +389,10 @@
       const splitText =
         subTok > 0
           ? `Main ${styles.formatTokensCompact(mainTok)} · Sub ${styles.formatTokensCompact(subTok)}`
-          : `+${subCount} sub`;
+          : `${subCount} sub`;
       const splitTip = `Main: ${styles.formatTokensOneDecimal(mainTok)} (${mainCostStr}) · ${subWord}: ${styles.formatTokensCompact(subTok)}${subCostPart}`;
       heroRightSubHtml = `<span class="agt-hero-split agt-num" data-tip="${styles.escapeHtml(splitTip)}">${styles.escapeHtml(splitText)}</span>`;
     }
-
-    let wCache = 0;
-    let wInput = 0;
-    let wOutput = 0;
-    if (sumTok > 0) {
-      wOutput = outputTok > 0 ? Math.max(1.5, (outputTok / sumTok) * 100) : 0;
-      const rem = Math.max(0, 100 - wOutput);
-      const promptSum = cacheTok + inputTok;
-      if (promptSum > 0) {
-        wCache = (cacheTok / promptSum) * rem;
-        wInput = (inputTok / promptSum) * rem;
-      }
-    }
-
-    const hitTipParts = [`Session hit: ${styles.formatPercent(main.cacheHitRate, 1)}`];
-    if (main.lastTurnCacheHitRate !== null && main.lastTurnCacheHitRate !== undefined) {
-      hitTipParts.push(`Last turn: ${styles.formatPercent(main.lastTurnCacheHitRate, 1)}`);
-    }
-    const remCacheMs = main.lastCallTimestampMs
-      ? CACHE_WINDOW_MS - (nowMs - main.lastCallTimestampMs)
-      : null;
-    const cacheWinInlineHtml = main.lastCallTimestampMs
-      ? `<span class="agt-dim" aria-hidden="true">·</span><span class="agt-cache-win-inline ${remCacheMs > 0 ? 'agt-ice' : 'agt-muted'}" data-slot="cache-win" data-tip="5m local cache window since last call (est., not server TTL)">${styles.escapeHtml(styles.formatCacheWarmth(remCacheMs))}</span>`
-      : '';
-
-    const cacheSub =
-      main.lastTurnCacheHitRate !== null && main.lastTurnCacheHitRate !== undefined
-        ? `Last ${styles.formatPercent(main.lastTurnCacheHitRate, 1)}`
-        : '';
-    let inputSub = '';
-    let inputTip = '';
-    const surges = main.cacheMissSurges || 0;
-    const colds = main.switchColdStarts || 0;
-    if (surges > 0) {
-      inputSub = `${surges} ${surges === 1 ? 'surge' : 'surges'}`;
-      inputTip =
-        colds > 0
-          ? `Cache-miss surges (>=100K uncached): ${surges} · Switch cold starts: ${colds}`
-          : `Cache-miss surges (>=100K uncached): ${surges}`;
-    } else if (colds > 0) {
-      inputSub = `${colds} cold`;
-      inputTip = `Role-switch cold starts: ${colds}`;
-    } else if ((main.cacheWriteTokens || 0) > 0) {
-      inputSub = `Write ${styles.formatTokensCompact(main.cacheWriteTokens)}`;
-      inputTip = `Cache write: ${styles.formatTokensOneDecimal(main.cacheWriteTokens)}`;
-    }
-    const thinkTok = main.thinkingOutputTokens || 0;
-    const outputSub = thinkTok > 0 ? `Think ${styles.formatTokensCompact(thinkTok)}` : '';
-    const outputTip =
-      thinkTok > 0
-        ? `Thinking output: ${styles.formatTokensOneDecimal(thinkTok)}${outputTok > 0 ? ` (${Math.round((thinkTok / outputTok) * 100)}%)` : ''}`
-        : '';
-
-    const hasLatestSpeed =
-      main.latestSpeedTps !== null &&
-      main.latestSpeedTps !== undefined &&
-      Number.isFinite(Number(main.latestSpeedTps)) &&
-      Number(main.latestSpeedTps) > 0;
-    const hasAvgSpeed =
-      main.outputSpeedTps !== null &&
-      main.outputSpeedTps !== undefined &&
-      Number.isFinite(Number(main.outputSpeedTps)) &&
-      Number(main.outputSpeedTps) > 0;
-    const hasPeakSpeed =
-      main.peakSpeedTps !== null &&
-      main.peakSpeedTps !== undefined &&
-      Number.isFinite(Number(main.peakSpeedTps)) &&
-      Number(main.peakSpeedTps) > 0;
-    const hasE2eSpeed =
-      main.e2eSpeedTps !== null &&
-      main.e2eSpeedTps !== undefined &&
-      Number.isFinite(Number(main.e2eSpeedTps)) &&
-      Number(main.e2eSpeedTps) > 0;
-    const primarySpeedStr = styles.formatSpeedCompact(hasLatestSpeed ? main.latestSpeedTps : main.outputSpeedTps);
-    let speedSub = '';
-    if (hasLatestSpeed && hasAvgSpeed) {
-      speedSub = `Avg ${styles.formatSpeedCompact(main.outputSpeedTps)}`;
-    } else if (hasPeakSpeed) {
-      speedSub = `Peak ${styles.formatSpeedCompact(main.peakSpeedTps)}`;
-    } else if (hasE2eSpeed) {
-      speedSub = `E2E ${styles.formatSpeedCompact(main.e2eSpeedTps)}`;
-    }
-    const speedTipParts = [];
-    if (hasLatestSpeed) speedTipParts.push(`Latest: ${styles.formatSpeedCompact(main.latestSpeedTps)}`);
-    speedTipParts.push(`Avg: ${styles.formatSpeedCompact(main.outputSpeedTps)}`);
-    if (hasPeakSpeed) speedTipParts.push(`Peak: ${styles.formatSpeedCompact(main.peakSpeedTps)}`);
-    if (hasE2eSpeed) speedTipParts.push(`E2E: ${styles.formatSpeedCompact(main.e2eSpeedTps)}`);
-
-    const hasP50Ttft = main.p50TtftMs !== null && main.p50TtftMs !== undefined;
-    const hasAvgTtft = main.avgTtftMs !== null && main.avgTtftMs !== undefined;
-    const primaryTtftStr = styles.formatDurationCompact(hasP50Ttft ? main.p50TtftMs : main.avgTtftMs);
-    const ttftSub = hasP50Ttft && hasAvgTtft ? `Avg ${styles.formatDurationCompact(main.avgTtftMs)}` : '';
-    const ttftTip =
-      hasP50Ttft && hasAvgTtft
-        ? `P50 median: ${styles.formatDurationCompact(main.p50TtftMs)} · Avg: ${styles.formatDurationCompact(main.avgTtftMs)}`
-        : '';
-
-    const hasModelTime =
-      main.modelTimeMs !== null && main.modelTimeMs !== undefined && Number.isFinite(Number(main.modelTimeMs));
-    const hasToolTime =
-      main.toolTimeMs !== null && main.toolTimeMs !== undefined && Number(main.toolTimeMs) > 0;
-    const activeTimeMs =
-      hasModelTime || hasToolTime
-        ? (hasModelTime ? Number(main.modelTimeMs) : 0) + (hasToolTime ? Number(main.toolTimeMs) : 0)
-        : null;
-    const timeSub = hasToolTime
-      ? `Tools ${styles.formatDurationCompact(main.toolTimeMs)}`
-      : hasModelTime && Number(main.modelTimeMs) > 0
-        ? 'Model only'
-        : '';
-    const timeTip = hasToolTime
-      ? `Model: ${styles.formatDurationCompact(main.modelTimeMs)} · Tools (merged): ${styles.formatDurationCompact(main.toolTimeMs)}`
-      : hasModelTime
-        ? `Model generation time: ${styles.formatDurationCompact(main.modelTimeMs)}`
-        : '';
 
     const modelsSectionHtml = isMultiModel
       ? (() => {
@@ -338,6 +427,17 @@
         })()
       : '';
 
+    const remCacheMs = main.lastCallTimestampMs
+      ? CACHE_WINDOW_MS - (nowMs - main.lastCallTimestampMs)
+      : null;
+    const cacheWinInlineHtml = main.lastCallTimestampMs
+      ? `<span class="agt-dim" aria-hidden="true">·</span><span class="agt-cache-win-inline ${remCacheMs > 0 ? 'agt-ice' : 'agt-muted'}" data-slot="cache-win" data-tip="5m local cache window since last call (est., not server TTL)">${styles.escapeHtml(styles.formatCacheWarmth(remCacheMs))}</span>`
+      : '';
+    const tokenAndPerfHtml = renderTokenAndPerfBlocks(main, palette, {
+      cacheWinInlineHtml,
+      sectionClass: 'agt-sec'
+    });
+
     return `
       <div class="agt-card">
         <div class="agt-card-head">
@@ -363,56 +463,7 @@
             ${heroRightSubHtml}
           </div>
         </div>
-        <div class="agt-sec">
-          <div class="agt-sec-head agt-sec-head-muted">
-            <span>Tokens &amp; Cache</span>
-            <span class="agt-sec-head-meta agt-num">
-              <span class="agt-ice agt-hit-val" data-tip="${styles.escapeHtml(hitTipParts.join(' · '))}">Hit ${styles.formatPercent(main.cacheHitRate, 1)}</span>
-              ${cacheWinInlineHtml}
-            </span>
-          </div>
-          <div class="agt-stack-bar">
-            <div style="width:${wCache.toFixed(2)}%;background:${palette.iceBlue};"></div>
-            <div style="width:${wInput.toFixed(2)}%;background:${palette.inputSegment};"></div>
-            <div style="width:${wOutput.toFixed(2)}%;background:${palette.contextLevels.orange};"></div>
-          </div>
-          <div class="agt-tok-mix">
-            <div class="agt-tok-col">
-              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cache</span></div>
-              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(cacheTok)}</div>
-              ${cacheSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(cacheSub)}</div>` : ''}
-            </div>
-            <div class="agt-tok-col" ${inputTip ? `data-tip="${styles.escapeHtml(inputTip)}"` : ''}>
-              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>Input</span></div>
-              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(inputTok)}</div>
-              ${inputSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(inputSub)}</div>` : ''}
-            </div>
-            <div class="agt-tok-col" ${outputTip ? `data-tip="${styles.escapeHtml(outputTip)}"` : ''}>
-              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.contextLevels.orange};"></span><span>Output</span></div>
-              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(outputTok)}</div>
-              ${outputSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(outputSub)}</div>` : ''}
-            </div>
-          </div>
-        </div>
-        <div class="agt-sec">
-          <div class="agt-tri-row">
-            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(speedTipParts.join(' · '))}">
-              <div class="agt-tri-lbl"><span>Speed</span></div>
-              <div class="agt-tri-val agt-num">${styles.escapeHtml(primarySpeedStr)}</div>
-              ${speedSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(speedSub)}</div>` : ''}
-            </div>
-            <div class="agt-tri-cell" ${ttftTip ? `data-tip="${styles.escapeHtml(ttftTip)}"` : ''}>
-              <div class="agt-tri-lbl"><span>TTFT</span></div>
-              <div class="agt-tri-val agt-num">${styles.escapeHtml(primaryTtftStr)}</div>
-              ${ttftSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(ttftSub)}</div>` : ''}
-            </div>
-            <div class="agt-tri-cell" ${timeTip ? `data-tip="${styles.escapeHtml(timeTip)}"` : ''}>
-              <div class="agt-tri-lbl"><span>Active Time</span></div>
-              <div class="agt-tri-val agt-num">${styles.escapeHtml(styles.formatDurationCompact(activeTimeMs))}</div>
-              ${timeSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(timeSub)}</div>` : ''}
-            </div>
-          </div>
-        </div>
+        ${tokenAndPerfHtml}
         ${modelsSectionHtml}
       </div>
     `;
@@ -700,80 +751,26 @@
             ? `<span class="agt-sub-meta agt-num">${hasTokens ? `<span class="agt-sub-tok">${styles.formatTokensCompact(item.totalTokens)}</span>` : ''}${costHtml}</span>`
             : '';
 
-        const perfParts = [];
-        if (item.cacheHitRate !== null && item.cacheHitRate !== undefined && Number.isFinite(item.cacheHitRate)) {
-          perfParts.push(`Hit ${Math.round(item.cacheHitRate * 100)}%`);
-        }
-        if (item.outputSpeedTps !== null && item.outputSpeedTps !== undefined && item.outputSpeedTps > 0) {
-          perfParts.push(`${Math.round(item.outputSpeedTps)} t/s`);
-        }
-        if (item.avgTtftMs !== null && item.avgTtftMs !== undefined && item.avgTtftMs > 0) {
-          perfParts.push(`TTFT ${styles.formatDurationCompact(item.avgTtftMs)}`);
-        }
-
         const isExpanded = Boolean(item.conversationId && expandedSubagentId === item.conversationId);
         let detailsHtml = '';
         if (isExpanded) {
-          let tokGridHtml = '';
-          if (hasTokens) {
-            const thinkTok = item.thinkingOutputTokens || 0;
-            const hasThink = thinkTok > 0;
-            const thinkCellHtml = hasThink
-              ? `<div class="agt-sub-tok-cell"><div class="agt-sub-tok-lbl"><span class="agt-dot" style="background:${palette.perfDot};"></span><span>Thinking</span></div><div class="agt-sub-tok-val agt-num">${styles.formatTokensCompact(thinkTok)}</div></div>`
-              : '';
-            tokGridHtml = `
-              <div class="agt-sub-tok-grid" data-cols="${hasThink ? '4' : '3'}">
-                <div class="agt-sub-tok-cell"><div class="agt-sub-tok-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cache</span></div><div class="agt-sub-tok-val agt-num">${styles.formatTokensCompact(item.cacheReadTokens || 0)}</div></div>
-                <div class="agt-sub-tok-cell"><div class="agt-sub-tok-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>Input</span></div><div class="agt-sub-tok-val agt-num">${styles.formatTokensCompact(item.inputTokens || 0)}</div></div>
-                <div class="agt-sub-tok-cell"><div class="agt-sub-tok-lbl"><span class="agt-dot" style="background:${palette.contextLevels.orange};"></span><span>Output</span></div><div class="agt-sub-tok-val agt-num">${styles.formatTokensCompact(item.outputTokens || 0)}</div></div>
-                ${thinkCellHtml}
-              </div>
-            `;
-          }
-
-          const detailRows = [];
-          if (perfParts.length > 0) {
-            detailRows.push(['Performance', perfParts.join(' · ')]);
-          }
-          if (turns > 0 || steps > 0) {
-            const actFull =
-              turns > 0
-                ? `${turns} ${turns === 1 ? 'turn' : 'turns'} · ${steps} ${steps === 1 ? 'step' : 'steps'}`
-                : `${steps} ${steps === 1 ? 'step' : 'steps'}`;
-            detailRows.push(['Activity', actFull]);
-          }
-          if ((item.modelTimeMs || 0) > 0 || (item.toolTimeMs || 0) > 0) {
-            const timeParts = [];
-            if ((item.modelTimeMs || 0) > 0) timeParts.push(`Model ${styles.formatDurationCompact(item.modelTimeMs)}`);
-            if ((item.toolTimeMs || 0) > 0) timeParts.push(`Tools ${styles.formatDurationCompact(item.toolTimeMs)}`);
-            detailRows.push(['Timing', timeParts.join(' · ')]);
-          }
-          if (compCount > 0) {
-            const hasDelta =
-              (item.compaction?.lastBeforeTokens || 0) > 0 &&
-              (item.compaction?.lastAfterTokens || 0) > 0;
-            const compVal = hasDelta
-              ? `${compCount}× · ${styles.formatTokensCompact(item.compaction.lastBeforeTokens)} → ${styles.formatTokensCompact(item.compaction.lastAfterTokens)}`
-              : `${compCount}×`;
-            detailRows.push(['Compacted', compVal]);
-          }
+          const blocksHtml = renderTokenAndPerfBlocks(item, palette, {
+            sectionClass: 'agt-sub-sec',
+            omitEmptyPerf: true
+          });
           const canOpen =
             Boolean(item.conversationId) &&
             typeof canOpenSubagent === 'function' &&
             Boolean(canOpenSubagent(item.conversationId));
-          const rowsHtml = detailRows.length
-            ? `<div class="agt-sub-detail-list">${detailRows
-                .map(
-                  ([lbl, val]) =>
-                    `<div class="agt-sub-detail-row"><span class="agt-sub-detail-lbl">${styles.escapeHtml(lbl)}</span><span class="agt-sub-detail-val agt-num">${styles.escapeHtml(val)}</span></div>`
-                )
-                .join('')}</div>`
-            : '';
           const openBtnHtml = canOpen
-            ? `<button type="button" class="agt-sub-open-btn" data-open-subagent-id="${styles.escapeHtml(item.conversationId)}">Open in timeline ↗</button>`
+            ? `<div class="agt-sub-foot"><button type="button" class="agt-sub-open-btn" data-open-subagent-id="${styles.escapeHtml(item.conversationId)}">Open in timeline ↗</button></div>`
             : '';
-          if (tokGridHtml || rowsHtml || openBtnHtml) {
-            detailsHtml = `<div class="agt-sub-details">${tokGridHtml}${rowsHtml}${openBtnHtml}</div>`;
+          const fallbackHtml =
+            !blocksHtml && !openBtnHtml
+              ? '<div class="agt-sub-sec agt-muted">Waiting for first model call...</div>'
+              : '';
+          if (blocksHtml || openBtnHtml || fallbackHtml) {
+            detailsHtml = `<div class="agt-sub-details">${blocksHtml}${fallbackHtml}${openBtnHtml}</div>`;
           }
         }
 

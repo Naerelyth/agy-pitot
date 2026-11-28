@@ -244,19 +244,34 @@
     .agt-tok-mix {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px;
+      gap: 0;
       margin-top: 8px;
     }
     .agt-tok-col {
+      position: relative;
       min-width: 0;
       display: flex;
       flex-direction: column;
+      align-items: center;
       gap: 2px;
+      padding: 0 6px;
+      text-align: center;
+    }
+    .agt-tok-col + .agt-tok-col::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 2px;
+      bottom: 2px;
+      width: 1px;
+      background: var(--agt-divider);
     }
     .agt-tok-lbl {
       display: flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
+      max-width: 100%;
       font-size: var(--agt-fs-10);
       font-weight: var(--agt-fw-medium);
       line-height: var(--agt-lh-14);
@@ -265,12 +280,18 @@
       min-width: 0;
     }
     .agt-tok-val {
+      max-width: 100%;
       font-size: var(--agt-fs-13);
       font-weight: var(--agt-fw-semibold);
       line-height: var(--agt-lh-18);
       color: var(--agt-text-val);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       letter-spacing: -0.01em;
+    }
+    .agt-tok-sub {
+      max-width: 100%;
     }
     .agt-tok-sub,
     .agt-tri-sub {
@@ -293,7 +314,6 @@
       flex-direction: column;
       gap: 4px;
     }
-    .agt-sub-detail-row,
     .agt-kv-row {
       display: flex;
       align-items: center;
@@ -303,26 +323,18 @@
       line-height: var(--agt-lh-16);
       min-width: 0;
     }
-    .agt-sub-detail-lbl,
     .agt-kv-lbl {
       color: var(--agt-text-muted);
       flex-shrink: 0;
     }
-    .agt-sub-detail-val,
     .agt-kv-val {
       color: var(--agt-text-val);
       font-weight: var(--agt-fw-medium);
       text-align: right;
       min-width: 0;
-    }
-    .agt-kv-val {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-    }
-    .agt-sub-detail-val {
-      white-space: normal;
-      overflow-wrap: anywhere;
     }
     .agt-kv-models {
       display: flex;
@@ -649,63 +661,37 @@
     .agt-sub-details {
       display: flex;
       flex-direction: column;
-      gap: 6px;
       margin: 0;
-      padding: 8px 8px 9px;
+      padding: 0 8px 9px;
       border-top: 1px solid var(--agt-divider);
       font-size: var(--agt-fs-11);
       line-height: var(--agt-lh-16);
     }
-    .agt-sub-tok-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 5px;
+    .agt-sub-sec {
+      padding: 8px 0;
     }
-    .agt-sub-tok-grid[data-cols="4"] {
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+    .agt-sub-sec + .agt-sub-sec {
+      border-top: 1px solid var(--agt-divider);
     }
-    .agt-sub-tok-grid[data-cols="4"] .agt-sub-tok-cell {
-      padding: 5px 6px;
+    .agt-sub-details > .agt-sub-sec:last-child {
+      padding-bottom: 0;
     }
-    .agt-sub-tok-cell {
-      min-width: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      padding: 5px 7px;
-      border-radius: 6px;
+    .agt-sub-details .agt-tri-cell {
       background: var(--agt-popover-bg);
-      border: 1px solid var(--agt-seg-border);
+      border-color: var(--agt-seg-border);
     }
-    .agt-sub-tok-lbl {
+    .agt-sub-details .agt-tri-cell[data-tip]:hover {
+      background: var(--agt-trigger-hover-bg);
+    }
+    .agt-sub-foot {
       display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: var(--agt-fs-10);
-      font-weight: var(--agt-fw-medium);
-      line-height: var(--agt-lh-14);
-      color: var(--agt-text-muted);
-      white-space: nowrap;
-    }
-    .agt-sub-tok-val {
-      font-size: var(--agt-fs-12);
-      font-weight: var(--agt-fw-semibold);
-      line-height: var(--agt-lh-16);
-      color: var(--agt-text-val);
-      white-space: nowrap;
-      letter-spacing: -0.01em;
-    }
-    .agt-sub-detail-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+      justify-content: flex-end;
+      padding-top: 2px;
     }
     .agt-sub-open-btn {
-      align-self: flex-end;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      margin-top: 2px;
       padding: 3px 8px;
       border-radius: 6px;
       font-size: var(--agt-fs-11);

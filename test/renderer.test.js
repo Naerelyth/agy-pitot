@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 const styles = require('../src/renderer/styles');
+const uiKit = require('../src/renderer/ui-kit');
 const composerBar = require('../src/renderer/composer-bar');
 const topbarBar = require('../src/renderer/topbar-bar');
 const mount = require('../src/renderer/mount');
@@ -582,6 +583,8 @@ test('renderer: Shadow isolation, Area A & B click popovers, on-demand Context, 
   assert.ok(topRingHtml.includes('data-arc="5h"'));
   assert.ok(topRingHtml.includes('data-arc="7d"'));
   assert.ok(topRingHtml.includes('data-symbol="gemini"'));
+  assert.equal(ctrl.topbar.shadow.querySelector('[data-trigger="telemetry"]').getAttribute('data-has-pct'), 'true');
+  assert.equal(ctrl.topbar.shadow.querySelector('[data-slot="tb-pct"]').textContent, '71%');
   assert.equal(ctrl.topbar.shadow.querySelector('[data-trigger="telemetry"]').getAttribute('title'), null);
   assert.ok(ctrl.topbar.shadow.querySelector('[data-trigger="telemetry"]').getAttribute('aria-label').includes('7d 71%'));
   assert.ok(ctrl.topbar.shadow.querySelector('[data-trigger="telemetry"]').getAttribute('aria-label').includes('4.8M'));
@@ -633,18 +636,20 @@ test('renderer: Shadow isolation, Area A & B click popovers, on-demand Context, 
   assert.ok(usageHtml.includes('>30 Days<'));
   assert.ok(usageHtml.includes('>All<'));
   assert.ok(usageHtml.includes('Est. Cost'));
-  assert.ok(usageHtml.includes('Model Breakdown'));
-  assert.ok(usageHtml.includes('Est. Cost (USD)'));
+  assert.ok(usageHtml.includes('>Models<'));
+  assert.equal(usageHtml.includes('Est. Cost (USD)'), false);
   assert.equal(usageHtml.includes('By Model'), false);
   assert.equal(usageHtml.includes('>Est. USD<'), false);
+  assert.ok(usageHtml.includes('Today'));
   assert.ok(usageHtml.includes('Daily Avg'));
   assert.ok(usageHtml.includes('Per Chat'));
-  assert.ok(usageHtml.includes('Daily Time'));
+  assert.ok(usageHtml.includes('Daily Activity'));
+  assert.ok(usageHtml.includes('Top Sessions'));
   assert.ok(usageHtml.includes('agt-usage-meta'));
   assert.ok(usageHtml.includes('12.0M'));
   assert.ok(usageHtml.includes('5.0M'));
   assert.ok(usageHtml.includes('2.4M'));
-  assert.ok(usageHtml.includes('12m'));
+  assert.ok(usageHtml.includes('12m / day'));
 
   // Click heatmap dot -> re-requests Usage with selectedDateKey
   const dot = ctrl.topbar.shadow.querySelector('[data-date="2026-11-24"]');
@@ -1339,14 +1344,14 @@ test('topbar: unified tabbed panel clamps at 388px, preserves full username row,
     assert.ok(pop.innerHTML.includes('>Ultra<'));
     assert.equal(pop.innerHTML.includes('Google AI Ultra (5x)'), false);
 
-    // CSS assertions for no-wrap badge, 388px unified panel, Q3 quota meta, U1 usage meta, and 10x10 heatmap
+    // CSS assertions for no-wrap badge, 388px unified panel, Q3 quota meta, U1 3-col model meta, and 30-day mini-bar chart
     assert.deepEqual(styles.COLORS.heatmapRamp, ['#343944', '#1b466e', '#2c70ad', '#52a3e8', '#b5dcff']);
-    assert.ok(styles.TOPBAR_CSS.includes('repeat(30, 10px)'));
-    assert.match(styles.TOPBAR_CSS, /\.agt-heat-dot\s*\{[^}]*width:\s*10px;[^}]*height:\s*10px;[^}]*border-radius:\s*2\.5px;/s);
+    assert.ok(styles.TOPBAR_CSS.includes('repeat(30, minmax(0, 1fr))'));
+    assert.match(styles.TOPBAR_CSS, /\.agt-heat-bar\s*\{[^}]*min-height:\s*2px;[^}]*border-radius:\s*2px;/s);
     assert.match(styles.SHARED_CSS, /\.agt-badge\s*\{[^}]*white-space:\s*nowrap;[^}]*flex-shrink:\s*0;/s);
     assert.match(styles.TOPBAR_CSS, /\.agt-panel\s*\{[^}]*width:\s*388px;/s);
     assert.match(styles.TOPBAR_CSS, /\.agt-quota-meta\s*\{[^}]*display:\s*inline-grid;[^}]*grid-template-columns:\s*minmax\(0,\s*auto\)\s+42px;[^}]*white-space:\s*nowrap;/s);
-    assert.match(styles.TOPBAR_CSS, /\.agt-usage-meta\s*\{[^}]*display:\s*inline-grid;[^}]*grid-template-columns:\s*minmax\(48px,\s*auto\)\s+60px;[^}]*white-space:\s*nowrap;/s);
+    assert.match(styles.TOPBAR_CSS, /\.agt-usage-meta\s*\{[^}]*display:\s*inline-grid;[^}]*grid-template-columns:\s*30px\s+minmax\(46px,\s*auto\)\s+60px;[^}]*white-space:\s*nowrap;/s);
   } finally {
     bar.dispose();
   }
@@ -2205,7 +2210,8 @@ test('composer-bar UI polish: unified Context bar, Remaining/PromptSplit, Sessio
     assert.ok(pop.querySelector('[data-slot="last-call"]'));
     assert.ok(pop.innerHTML.includes('· 3m ago'));
     assert.ok(pop.innerHTML.includes('Main 92K · Sub 20K'));
-    assert.ok(pop.innerHTML.includes('Think 800'));
+    assert.ok(pop.innerHTML.includes('Thinking 800'));
+    assert.equal(pop.innerHTML.includes('Think 800'), false);
     assert.ok(pop.innerHTML.includes('Latest: 42 t/s'));
     assert.ok(pop.innerHTML.includes('Peak: 120 t/s'));
 
@@ -2808,10 +2814,14 @@ test('popup polish: trigger tooltips stay hidden while popups open, subagents ex
     assert.match(styles.COMPOSER_CSS, /\.agt-card\s*\{[^}]*padding:\s*10px 13px;/s);
     assert.match(styles.TOPBAR_CSS, /\.agt-panel-body\s*\{[^}]*padding:\s*0 14px 10px;/s);
 
-    // 2. ChatGPT-style dual-arc topbar button hover splits 5-hour vs Weekly & hides when popup is open
+    // 2. 26px etched micro-pill displays tightest % inline, expands both arcs together, and shows unified 5h + Weekly tooltip
     const topBtn = top.shadow.querySelector('[data-trigger="telemetry"]');
     const topTip = top.shadow.querySelector('.agt-tb-tip');
-    topBtn._rect = { left: 900, top: 8, right: 926, bottom: 34, width: 26, height: 26 };
+    const topPct = top.shadow.querySelector('[data-slot="tb-pct"]');
+    assert.equal(topBtn.getAttribute('data-has-pct'), 'false');
+    assert.equal(topPct.hidden, true);
+
+    topBtn._rect = { left: 900, top: 7, right: 958, bottom: 33, width: 58, height: 26 };
     top.updateQuota({
       profile: { name: 'Pilot', planBadge: 'Ultra' },
       updatedAtMs: Date.now(),
@@ -2822,20 +2832,34 @@ test('popup polish: trigger tooltips stay hidden while popups open, subagents ex
       pools: []
     });
     assert.equal(topBtn.getAttribute('title'), null);
+    assert.equal(topBtn.getAttribute('data-has-pct'), 'true');
+    assert.equal(topBtn.getAttribute('data-alert'), 'calm');
+    assert.equal(topPct.hidden, false);
+    assert.equal(topPct.textContent, '56%');
 
-    // Hover upper half -> 5-hour capsule, expands 5h arc & mutes 7d arc in-place, aligned to native 6px sideOffset
+    // Hover anywhere on trigger -> unified dual-window capsule, expands both 5h & 7d arcs simultaneously without muting
     topBtn.dispatchEvent({ type: 'pointerover', target: topBtn, clientY: 14 });
     assert.equal(topTip.getAttribute('data-open'), 'true');
     assert.equal(topTip.style.top, '40px');
-    assert.equal(topTip.textContent, '5-hour · 97% left');
+    assert.equal(topTip.textContent, '5h 97% · Weekly 56%');
     assert.equal(top.shadow.querySelector('[data-arc="5h"]').getAttribute('data-hovered'), 'true');
-    assert.equal(top.shadow.querySelector('[data-arc="7d"]').getAttribute('data-muted'), 'true');
-
-    // Hover lower half -> Weekly capsule, expands 7d arc & mutes 5h arc in-place
-    topBtn.dispatchEvent({ type: 'pointermove', target: topBtn, clientY: 28 });
-    assert.equal(topTip.textContent, 'Weekly · 56% left');
     assert.equal(top.shadow.querySelector('[data-arc="7d"]').getAttribute('data-hovered'), 'true');
-    assert.equal(top.shadow.querySelector('[data-arc="5h"]').getAttribute('data-muted'), 'true');
+    assert.equal(top.shadow.querySelector('[data-arc="5h"]').getAttribute('data-muted'), null);
+    assert.equal(top.shadow.querySelector('[data-arc="7d"]').getAttribute('data-muted'), null);
+
+    // Semantic alert escalation (<30% warn, <15% risk) updates pill tone and single-window fallback text
+    top.updateQuota({
+      profile: { name: 'Pilot', planBadge: 'Free' },
+      updatedAtMs: Date.now(),
+      summaryRings: {
+        window5h: { remainingFraction: 0.11, percent: 11 },
+        window7d: null
+      },
+      pools: []
+    });
+    assert.equal(topBtn.getAttribute('data-alert'), 'risk');
+    assert.equal(topPct.textContent, '11%');
+    assert.equal(topTip.textContent, '5h 11% left');
 
     // Open topbar popover -> capsule hides immediately & hovering trigger shows NO tip
     top.openPanel('quota');
@@ -2928,14 +2952,19 @@ test('popup polish: trigger tooltips stay hidden while popups open, subagents ex
 
     subCardBtn.dispatchEvent({ type: 'click', target: subCardBtn });
     assert.ok(pop.innerHTML.includes('agt-sub-details'));
-    assert.ok(pop.innerHTML.includes('agt-sub-tok-grid'));
+    assert.ok(pop.innerHTML.includes('agt-tok-mix'));
+    assert.ok(pop.innerHTML.includes('agt-tri-row'));
     assert.ok(pop.innerHTML.includes('2.7M'));
-    assert.ok(pop.innerHTML.includes('330K'));
+    assert.ok(pop.innerHTML.includes('330.0K'));
     assert.ok(pop.innerHTML.includes('25.4K'));
     assert.ok(pop.innerHTML.includes('19 steps'));
     assert.equal(pop.innerHTML.includes('0 turns'), false);
-    assert.ok(pop.innerHTML.includes('Model 5m 29s · Tools 14.2s'));
-    assert.ok(pop.innerHTML.includes('1× · 450K → 106K'));
+    assert.ok(pop.innerHTML.includes('Model: 5m 29s · Tools (merged): 14.2s'));
+    assert.ok(pop.innerHTML.includes('Tools 14.2s'));
+    const subDetailsHtml = pop.innerHTML.split('class="agt-sub-details"')[1] || '';
+    assert.ok(subDetailsHtml.includes('agt-tok-mix'));
+    assert.equal(subDetailsHtml.includes('Compacted'), false);
+    assert.equal(subDetailsHtml.includes('450K → 106K'), false);
     assert.equal(pop.innerHTML.includes('data-open-subagent-id'), false);
   } finally {
     bar.dispose();
@@ -3428,7 +3457,7 @@ test('subagent and /btw aux panes: inline footer placement, isolated conversatio
     const subSessionHtml = subComp.shadow.querySelector('.agt-popover').innerHTML;
     assert.ok(subSessionHtml.includes('48.0K'));
     assert.ok(subSessionHtml.includes('$0.15'));
-    assert.equal(subSessionHtml.includes('+1 sub'), false);
+    assert.equal(subSessionHtml.includes('1 sub'), false);
     assert.equal(subSessionHtml.includes('Subagents'), false);
     subComp.close();
 
@@ -3537,14 +3566,18 @@ test('icon & topbar gauge polish: subagent robot icon, quota 5h/weekly icons, en
     assert.equal(subIcon.querySelectorAll('rect').length, 2);
     assert.equal(subIcon.querySelectorAll('circle').length, 2);
 
-    // 2. Native-sized topbar trigger (28x28 button with paint containment, 28x28 padded viewBox="-2 -2 28 28" dual-arc SVG + standalone 14px pure-vector Gemini SVG)
-    assert.match(styles.TOPBAR_CSS, /\.agt-topbar-trigger\s*\{[^}]*width:\s*28px;[^}]*height:\s*28px;[^}]*contain:\s*paint;[^}]*overflow:\s*hidden;/s);
+    // 2. 26px etched micro-pill topbar trigger with Ink-at-Rest monochrome/color Gemini cross-fade & paint containment
+    assert.match(styles.TOPBAR_CSS, /\.agt-topbar-trigger\s*\{[^}]*height:\s*26px;[^}]*border-radius:\s*9999px;[^}]*contain:\s*paint;[^}]*overflow:\s*hidden;/s);
+    assert.match(styles.TOPBAR_CSS, /\.agt-topbar-trigger:active\s*\{\s*transform:\s*scale\(0\.94\);/s);
+    assert.match(styles.TOPBAR_CSS, /\.agt-topbar-trigger\[aria-expanded="true"\]\s*\{[^}]*border-color:/s);
     assert.match(styles.TOPBAR_CSS, /\.agt-dual-gauge\s*\{[^}]*overflow:\s*hidden;/s);
     assert.doesNotMatch(styles.TOPBAR_CSS, /\.agt-dual-gauge\s*\{[^}]*overflow:\s*visible;/s);
     assert.equal(top.host.style.height, '28px');
     const gaugeHtml = top.shadow.innerHTML;
-    assert.ok(gaugeHtml.includes('width="28" height="28" viewBox="-2 -2 28 28"'));
-    assert.ok(gaugeHtml.includes('data-symbol="gemini" width="14" height="14" viewBox="8 8 176 176"'));
+    assert.ok(gaugeHtml.includes('width="20" height="20" viewBox="-2 -2 28 28"'));
+    assert.ok(gaugeHtml.includes('data-symbol="gemini" width="10" height="10" viewBox="8 8 176 176"'));
+    assert.ok(gaugeHtml.includes('class="agt-gem-mono"'));
+    assert.ok(gaugeHtml.includes('class="agt-gem-color"'));
     assert.equal(gaugeHtml.includes('data:image/'), false);
     assert.equal(gaugeHtml.includes('data-logo="antigravity"'), false);
 
@@ -3586,8 +3619,13 @@ test('visual polish: lifted logo offset, toggle accent sync across dark->light s
   assert.equal(gaugeSvg.includes('data:image/'), false);
   assert.match(styles.SHARED_CSS, /text-box-trim:\s*trim-both;[\s\S]*text-box-edge:\s*cap alphabetic;/);
   assert.match(styles.COMPOSER_CSS, /\.agt-tri-row\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
-  assert.match(styles.TOPBAR_CSS, /\.agt-kpi-row-2\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);/s);
-  assert.match(styles.TOPBAR_CSS, /\.agt-kpi-row-3\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(styles.TOPBAR_CSS, /\.agt-u-rhythm\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\);/s);
+  assert.match(styles.TOPBAR_CSS, /\.agt-u-rhythm-col\s*\{[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(styles.TOPBAR_CSS, /\.agt-u-rhythm-col\s*\+\s*\.agt-u-rhythm-col::before\s*\{[^}]*width:\s*1px;/s);
+  assert.match(styles.COMPOSER_CSS, /\.agt-tok-col\s*\{[^}]*align-items:\s*center;[^}]*text-align:\s*center;/s);
+  assert.match(styles.COMPOSER_CSS, /\.agt-tok-col\s*\+\s*\.agt-tok-col::before\s*\{[^}]*width:\s*1px;/s);
+  assert.doesNotMatch(styles.TOPBAR_CSS, /\.agt-u-rhythm-col\s*\{[^}]*border-radius:/s);
+  assert.doesNotMatch(styles.COMPOSER_CSS, /\.agt-tok-col\s*\{[^}]*border-radius:/s);
   assert.match(styles.SHARED_CSS, /:host\(\[data-theme="light"\]\)[\s\S]*--agt-seg-active-text:\s*var\(--agt-ice\);/);
 
   // 2. Switching dark purple -> light terracotta updates --agt-seg-active-bg without stale purple leak
@@ -3620,9 +3658,8 @@ test('visual polish: lifted logo offset, toggle accent sync across dark->light s
     assert.ok(uHtml.includes('data-period="7D" data-active="true">7 Days</button>'));
     assert.ok(uHtml.includes('data-period="30D" data-active="false">30 Days</button>'));
     assert.ok(uHtml.includes('data-period="ALL" data-active="false">All</button>'));
-    assert.ok(uHtml.includes('agt-kpi-row-2'));
-    assert.ok(uHtml.includes('agt-kpi-row-3'));
-    assert.ok(uHtml.includes('data-hero="true"'));
+    assert.ok(uHtml.includes('agt-u-ledger'));
+    assert.ok(uHtml.includes('agt-u-rhythm'));
 
     // 4. Composer Session performance tiles omit meaningless dots & More stats rows omit redundant same-text tooltips
     comp.updateSession({
@@ -4022,15 +4059,15 @@ test('badge optical centering & two-column metric pill refinement (Context & Usa
     assert.ok(ctxHtml.includes('<span class="agt-ctx-pct">3.9%</span>'));
     assert.ok(ctxHtml.includes('<span class="agt-ctx-pct">96.1%</span>'));
 
-    // 3. Usage panel renders 2-column (token + USD pill) without middle-dot separator, and 2-column horizontal Top 3 Sessions rows
+    // 3. Usage panel renders true-share Models (share% + token + USD pill) and 2-line right-aligned Top Sessions rows
     top.openPanel('usage');
     top.updateUsage({
-      today: { totalTokens: 1000000 },
-      summary: { tokens: 10000000, estUsd: 5.2, dailyAvgTokens: 2000000, avgPerChatTokens: 5000000, activeDailyTimeMs: 360000 },
+      today: { totalTokens: 1000000, costUsd: 0.52 },
+      summary: { tokens: 10000000, estUsd: 5.2, cacheHitRate: 0.89, activeChats: 2, activeDays: 5, dailyAvgTokens: 2000000, avgPerChatTokens: 5000000, activeDailyTimeMs: 360000 },
       heatmap: [],
       byModel: [
-        { displayName: 'Gemini 4 Neon', totalTokens: 8000000, isPriced: true, costUsd: 5.2 },
-        { displayName: 'Custom Model', totalTokens: 2000000, isPriced: false, costUsd: null }
+        { displayName: 'Gemini 4 Neon', totalTokens: 8000000, shareRatio: 0.8, isPriced: true, costUsd: 5.2 },
+        { displayName: 'Custom Model', totalTokens: 2000000, shareRatio: 0.2, isPriced: false, costUsd: null }
       ],
       topSessions: [
         { title: 'Long Session Title', primaryModel: { displayName: 'Gemini 4 Neon' }, totalTokens: 8000000, subagentCount: 2, isPriced: true, costUsd: 5.2, hasUnpriced: false }
@@ -4038,8 +4075,11 @@ test('badge optical centering & two-column metric pill refinement (Context & Usa
     });
     const usageHtml = top.shadow.querySelector('.agt-popover').innerHTML;
     assert.equal(usageHtml.includes('agt-u-sep'), false);
+    assert.ok(usageHtml.includes('Hit 89.0%'));
+    assert.ok(usageHtml.includes('style="width:80%"'));
+    assert.ok(usageHtml.includes('style="width:20%"'));
     assert.ok(usageHtml.includes('agt-top-main'));
-    assert.ok(usageHtml.includes('agt-top-sub'));
+    assert.ok(usageHtml.includes('agt-top-side'));
     assert.ok(usageHtml.includes('<span class="agt-u-usd">$5.20</span>'));
     assert.ok(usageHtml.includes('<span class="agt-u-usd" data-unpriced="true">Unpriced</span>'));
 
@@ -4126,7 +4166,7 @@ test('modular architecture & unified UI consistency across popovers', () => {
   assert.match(styles.SHARED_CSS, /\.agt-bar-track,\s*\.agt-sub-bar\s*\{[^}]*height:\s*4px;/s);
   assert.match(styles.SHARED_CSS, /\.agt-badge\s*\{[^}]*height:\s*18px;[^}]*padding:\s*0 6px;/s);
   assert.match(styles.SHARED_CSS, /\.agt-sub-cost[\s\S]*\.agt-sub-count:not\(\[data-active="true"\]\)/s);
-  assert.match(styles.COMPOSER_CSS, /\.agt-sub-detail-val,\s*\.agt-kv-val\s*\{/s);
+  assert.match(styles.COMPOSER_CSS, /\.agt-kv-val\s*\{/s);
   assert.match(styles.COMPOSER_CSS, /\.agt-orch-meta\s*\{[^}]*grid-template-columns:\s*minmax\(48px,\s*auto\)\s+46px;/s);
   assert.equal(/(?:padding|font-size|height|gap):\s*[^;]*\.5px/.test(styles.COMPOSER_CSS + styles.TOPBAR_CSS + styles.SHARED_CSS + styles.SUBAGENT_BADGE_CSS), false);
 
@@ -4224,6 +4264,7 @@ test('modular architecture & unified UI consistency across popovers', () => {
     dot.dispatchEvent({ type: 'click', target: dot });
     const usageHtml = top.shadow.querySelector('.agt-popover').innerHTML;
     assert.ok(usageHtml.includes('<span class="agt-badge"><span>Nov 26</span><button type="button" class="agt-badge-close" data-action="clear-day">×</button></span>'));
+    assert.equal((usageHtml.match(/data-action="clear-day"/g) || []).length, 1);
   } finally {
     comp.dispose();
     top.dispose();
@@ -4339,7 +4380,7 @@ test('context trend header shows N calls when unwindowed (<=64) and Last 64 / To
   }
 });
 
-test('Bento metric labels never clip descenders via text-box-trim and Subagents expanded card renders 4-col token grid without ellipsis', () => {
+test('Bento metric labels never clip descenders via text-box-trim and Subagents expanded card aligns with Session popup without duplicate compaction row', () => {
   // 1. Guard against text-box-trim + overflow:hidden clipping descenders (e.g. Avg TTFT -> Ava TTFT)
   const trimMatch = styles.SHARED_CSS.match(/@supports\s*\(text-box-trim:\s*trim-both\)\s*\{([\s\S]*?)\n\s*\}/);
   assert.ok(trimMatch, 'expected @supports (text-box-trim: trim-both) block');
@@ -4347,9 +4388,9 @@ test('Bento metric labels never clip descenders via text-box-trim and Subagents 
   assert.equal(trimMatch[1].includes('.agt-tri-val'), false);
   assert.equal(trimMatch[1].includes('.agt-stat-val'), false);
   assert.doesNotMatch(styles.SHARED_CSS, /\.agt-tri-lbl,\s*\.agt-stat-lbl\s*\{[^}]*overflow:\s*hidden;/s);
-  assert.doesNotMatch(styles.COMPOSER_CSS, /\.agt-sub-detail-val\s*\{[^}]*text-overflow:\s*ellipsis;/s);
+  assert.equal(styles.COMPOSER_CSS.includes('agt-sub-tok-grid'), false);
 
-  // 2. Subagent with Cache + Input + Output + Thinking renders full 4-column token grid and unified expanded card
+  // 2. Subagent expansion aligns 1:1 with Session popup (Tokens & Cache stacked bar + centered 3-col Cache/Input/Output with Thinking sub-line + 3-card Speed/TTFT/Active Time) and omits duplicate Compacted row
   const { win, doc } = createFakeDom();
   const comp = composerBar.createComposerBar({ doc, win, theme: 'light', palette: styles.getThemeColors('light') });
   try {
@@ -4388,10 +4429,14 @@ test('Bento metric labels never clip descenders via text-box-trim and Subagents 
             totalTokens: 648000,
             currentContextTokens: 106000,
             cacheHitRate: 0.82,
+            lastTurnCacheHitRate: 0.904,
             outputSpeedTps: 112,
+            latestSpeedTps: 124,
+            p50TtftMs: 5400,
             avgTtftMs: 5800,
             modelTimeMs: 190000,
             toolTimeMs: 6100,
+            compaction: { compacted: true, count: 1, lastBeforeTokens: 501000, lastAfterTokens: 23600 },
             waterline: { usedTokens: 106000, contextLimit: 512000, ratio: 106000 / 512000, percent: 21, level: 'green' },
             cost: { priced: true, costUsd: 0.67 }
           }
@@ -4404,24 +4449,38 @@ test('Bento metric labels never clip descenders via text-box-trim and Subagents 
     assert.ok(pop.innerHTML.includes('agt-sub-head-meta'));
     assert.ok(pop.innerHTML.includes('<span class="agt-sub-tok">648K</span>'));
     assert.ok(pop.innerHTML.includes('<span class="agt-sub-cost agt-num">$0.67</span>'));
+    assert.ok(pop.querySelector('.agt-sub-compact').getAttribute('data-tip').includes('501.0K → 23.6K'));
 
     const btn = pop.querySelector('[data-subagent-id="sub-think-4col"]');
     btn.dispatchEvent({ type: 'click', target: btn });
 
     assert.ok(pop.innerHTML.includes('data-expanded="true"'));
-    assert.ok(pop.innerHTML.includes('data-cols="4"'));
-    assert.ok(pop.innerHTML.includes('<span>Cache</span></div><div class="agt-sub-tok-val agt-num">520K</div>'));
-    assert.ok(pop.innerHTML.includes('<span>Input</span></div><div class="agt-sub-tok-val agt-num">111K</div>'));
-    assert.ok(pop.innerHTML.includes('<span>Output</span></div><div class="agt-sub-tok-val agt-num">16.9K</div>'));
-    assert.ok(pop.innerHTML.includes('<span>Thinking</span></div><div class="agt-sub-tok-val agt-num">4.2K</div>'));
-    assert.ok(pop.innerHTML.includes('Hit 82% · 112 t/s · TTFT 5.8s'));
-    assert.ok(pop.innerHTML.includes('Model 3m 10s · Tools 6.1s'));
+    assert.ok(pop.querySelector('.agt-sub-details'));
+    const detailsHtml = pop.innerHTML.split('class="agt-sub-details"')[1] || '';
+    assert.ok(detailsHtml.includes('Tokens &amp; Cache'));
+    assert.ok(detailsHtml.includes('Hit 82.0%'));
+    assert.ok(detailsHtml.includes('agt-stack-bar'));
+    assert.ok(detailsHtml.includes('agt-tok-mix'));
+    assert.ok(detailsHtml.includes('520.0K'));
+    assert.ok(detailsHtml.includes('Last 90.4%'));
+    assert.ok(detailsHtml.includes('111.0K'));
+    assert.ok(detailsHtml.includes('16.9K'));
+    assert.ok(detailsHtml.includes('Thinking 4.2K'));
+    assert.ok(detailsHtml.includes('agt-tri-row'));
+    assert.ok(detailsHtml.includes('124 t/s'));
+    assert.ok(detailsHtml.includes('Avg 112 t/s'));
+    assert.ok(detailsHtml.includes('5.4s'));
+    assert.ok(detailsHtml.includes('Avg 5.8s'));
+    assert.ok(detailsHtml.includes('Tools 6.1s'));
+    assert.ok(detailsHtml.includes('Model: 3m 10s · Tools (merged): 6.1s'));
+    assert.equal(detailsHtml.includes('Compacted'), false);
+    assert.equal(detailsHtml.includes('501K → 23.6K'), false);
   } finally {
     comp.dispose();
   }
 });
 
-test('topbar mounts at tail of top-left global nav cluster without divider line, aligns popover left, and expands hovered semi-ring', () => {
+test('topbar mounts at leading edge of persistent right action shell, survives empty home state, and expands both arcs on hover', async () => {
   const { win, doc } = createFakeDom();
   doc.body.children = [];
 
@@ -4452,22 +4511,48 @@ test('topbar mounts at tail of top-left global nav cluster without divider line,
   leftClusterRow.appendChild(navCluster);
   staticShell.appendChild(leftClusterRow);
 
-  // Right side panel decoy `[data-side-panel-focus-scope] [data-testid="sidebar-toggle"]` + `titlebar-more-actions`
+  // Right side panel decoy `[data-side-panel-focus-scope]` + hidden 0x0 decoy + persistent right titlebar shell
   const auxSideScope = doc.createElement('div');
   auxSideScope.setAttribute('data-side-panel-focus-scope', 'true');
   const decoyToggle = doc.createElement('button');
   decoyToggle.setAttribute('data-testid', 'sidebar-toggle');
+  const decoyMore = doc.createElement('button');
+  decoyMore.setAttribute('data-testid', 'titlebar-more-actions');
   auxSideScope.appendChild(decoyToggle);
+  auxSideScope.appendChild(decoyMore);
 
-  const rightBar = doc.createElement('div');
-  rightBar.className = 'flex items-center';
+  const hiddenZeroDecoy = doc.createElement('div');
+  const zeroBtn = doc.createElement('button');
+  zeroBtn.setAttribute('data-testid', 'titlebar-more-actions');
+  zeroBtn._rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+  hiddenZeroDecoy.appendChild(zeroBtn);
+
+  const titlebarHeader = doc.createElement('header');
+  titlebarHeader.className = 'host-topbar @container/titlebar flex items-center justify-between';
+  titlebarHeader.appendChild(staticShell);
+
+  const rightShell = doc.createElement('div');
+  rightShell.className = 'agy-topbar-right-shell flex items-center';
+  const paneToolbar = doc.createElement('div');
+  paneToolbar.setAttribute('data-testid', 'pane-titlebar-toolbar');
+  paneToolbar.className = 'flex items-center';
   const moreBtn = doc.createElement('button');
   moreBtn.setAttribute('data-testid', 'titlebar-more-actions');
-  rightBar.appendChild(moreBtn);
+  paneToolbar.appendChild(moreBtn);
 
-  doc.body.appendChild(staticShell);
+  const staticRightCluster = doc.createElement('div');
+  staticRightCluster.className = 'flex items-center';
+  const auxBtn = doc.createElement('button');
+  auxBtn.setAttribute('data-testid', 'toggle-aux-sidebar');
+  staticRightCluster.appendChild(auxBtn);
+
+  rightShell.appendChild(paneToolbar);
+  rightShell.appendChild(staticRightCluster);
+  titlebarHeader.appendChild(rightShell);
+
   doc.body.appendChild(auxSideScope);
-  doc.body.appendChild(rightBar);
+  doc.body.appendChild(hiddenZeroDecoy);
+  doc.body.appendChild(titlebarHeader);
 
   const ctrl = mount.mountController({
     win,
@@ -4492,39 +4577,63 @@ test('topbar mounts at tail of top-left global nav cluster without divider line,
   });
 
   try {
-    // 1. Mounts at the tail of navCluster right after searchBtn (`A ◧ ← → 🔍 ◎`), NOT in rightBar or decoy side panel
-    assert.equal(ctrl.topbar.host.parentElement, navCluster);
-    assert.equal(searchBtn.nextSibling, ctrl.topbar.host);
-    assert.equal(ctrl.topbar.host.nextSibling, null);
-    assert.equal(ctrl.topbar.shadow.querySelector('.agt-topbar-group').getAttribute('data-placement'), 'left');
+    await new Promise((r) => setTimeout(r, 15));
 
-    // 2. Divider pseudo-elements removed & pure vector path/stroke-width hover expansion (zero GPU bitmap transform/opacity blur)
+    // 1. Primary placement: mounts inside persistent rightShell right before paneToolbar (`[◎ 20%] ⋮ ◨`), skipping decoys & 0x0 nodes
+    assert.equal(ctrl.topbar.host.parentElement, rightShell);
+    assert.equal(ctrl.topbar.host.nextSibling, paneToolbar);
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-topbar-group').getAttribute('data-placement'), 'right');
+    assert.equal(ctrl.topbar.shadow.querySelector('[data-slot="tb-pct"]').textContent, '20%');
+    assert.equal(ctrl.topbar.shadow.querySelector('[data-trigger="telemetry"]').getAttribute('data-alert'), 'warn');
+
+    // 2. Pure vector path/stroke-width hover expansion & Ink-at-Rest tone attributes
     assert.doesNotMatch(styles.TOPBAR_CSS, /\.agt-topbar-group\[[^\]]*\]::(?:before|after)/);
     assert.match(styles.TOPBAR_CSS, /\.agt-arc-seg\[data-arc="5h"\]\[data-hovered="true"\]\s*>\s*path\s*\{[^}]*A 11 11 0 0 1/s);
     assert.doesNotMatch(styles.TOPBAR_CSS, /\.agt-arc-seg[^{]*\{[^}]*transform:/s);
-    assert.doesNotMatch(styles.TOPBAR_CSS, /\.agt-arc-seg\[data-muted="true"\][^{]*\{[^}]*opacity:/s);
     assert.equal(ctrl.topbar.shadow.querySelector('.agt-dual-gauge [data-symbol="gemini"]'), null);
     assert.ok(ctrl.topbar.shadow.querySelector('.agt-gauge-stage [data-symbol="gemini"]'));
+    assert.equal(ctrl.topbar.shadow.querySelector('[data-arc="5h"]').getAttribute('data-tone'), 'calm');
+    assert.equal(ctrl.topbar.shadow.querySelector('[data-arc="7d"]').getAttribute('data-tone'), 'warn');
 
-    // 3. Left-aligned downward popover positioning
+    // 3. Right-aligned downward popover positioning
+    win.innerWidth = 1200;
     const trig = ctrl.topbar.shadow.querySelector('[data-trigger="telemetry"]');
-    trig._rect = { left: 152, top: 6, right: 180, bottom: 34, width: 28, height: 28 };
+    trig._rect = { left: 900, top: 7, right: 958, bottom: 33, width: 58, height: 26 };
     ctrl.topbar.openPanel('quota');
     const pop = ctrl.topbar.shadow.querySelector('.agt-popover');
-    assert.equal(pop.style.left, '152px');
-    assert.equal(pop.style.top, '40px');
+    assert.equal(pop.style.left, '570px');
+    assert.equal(pop.style.top, '39px');
     ctrl.topbar.close();
 
-    // 4. Polar-angle hover expands 5h vs 7d arc in-place without replacing SVG DOM node
+    // 4. Unified hover expands BOTH 5h & 7d arcs in-place without replacing SVG DOM node
     const svgBefore = ctrl.topbar.shadow.querySelector('.agt-dual-gauge');
-    trig.dispatchEvent({ type: 'pointermove', target: trig, clientX: 166, clientY: 9 });
+    trig.dispatchEvent({ type: 'pointerover', target: trig, clientX: 920, clientY: 16 });
     assert.equal(ctrl.topbar.shadow.querySelector('.agt-dual-gauge'), svgBefore);
     assert.equal(svgBefore.querySelector('[data-arc="5h"]').getAttribute('data-hovered'), 'true');
-    assert.equal(svgBefore.querySelector('[data-arc="7d"]').getAttribute('data-muted'), 'true');
-
-    trig.dispatchEvent({ type: 'pointermove', target: trig, clientX: 155, clientY: 22 });
     assert.equal(svgBefore.querySelector('[data-arc="7d"]').getAttribute('data-hovered'), 'true');
-    assert.equal(svgBefore.querySelector('[data-arc="5h"]').getAttribute('data-muted'), 'true');
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-tb-tip').textContent, '5h 90% · Weekly 20%');
+
+    // 5. Empty-home resilience & left-nav structural fallback
+    paneToolbar.hidden = true;
+    ctrl.refreshNow();
+    assert.equal(ctrl.topbar.host.parentElement, rightShell);
+    assert.equal(ctrl.topbar.host.nextSibling, staticRightCluster);
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-topbar-group').getAttribute('data-placement'), 'right');
+
+    rightShell.hidden = true;
+    ctrl.refreshNow();
+    ctrl.refreshNow(); // idempotent across repeated syncs
+    assert.equal(ctrl.topbar.host.parentElement, titlebarHeader);
+    assert.equal(ctrl.topbar.host.nextSibling, null);
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-topbar-group').getAttribute('data-placement'), 'right');
+
+    // When @container/titlebar itself is absent and only left nav exists, Tier 3 falls back to navCluster tail
+    doc.body.removeChild(titlebarHeader);
+    doc.body.appendChild(staticShell);
+    ctrl.refreshNow();
+    assert.equal(ctrl.topbar.host.parentElement, navCluster);
+    assert.equal(searchBtn.nextSibling, ctrl.topbar.host);
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-topbar-group').getAttribute('data-placement'), 'left');
   } finally {
     ctrl.dispose();
   }
@@ -5042,6 +5151,118 @@ test('tooltips: overflowing single-line tooltips auto-promote to wrapped multili
     uiKit.hideTooltipEl(customTip);
     assert.equal(customTip.getAttribute('data-multiline'), 'false');
     assert.equal(customTip.style.maxWidth, '');
+  } finally {
+    bar.dispose();
+  }
+});
+
+test('topbar: popover position stays pixel-invariant across :active scale(0.94) click open, settle, and tab clicks', () => {
+  const { win, doc } = createFakeDom();
+  win.innerWidth = 1280;
+  let activeTransform = 'matrix(0.94, 0, 0, 0.94, 0, 0)';
+  const origGetComputedStyle = win.getComputedStyle;
+  win.getComputedStyle = (el) => {
+    const base = origGetComputedStyle ? origGetComputedStyle(el) : {};
+    if (el?.getAttribute?.('data-trigger') === 'telemetry') {
+      return { ...base, transform: activeTransform };
+    }
+    return base;
+  };
+
+  const bar = topbarBar.createTopbarBar({ doc, win });
+  doc.body.appendChild(bar.host);
+
+  try {
+    const groupEl = bar.shadow.querySelector('.agt-topbar-group');
+    const trig = bar.shadow.querySelector('[data-trigger="telemetry"]');
+    const pop = bar.shadow.querySelector('.agt-popover');
+
+    // Unscaled rest geometry: trigger [1115.59, 7, 1174, 33] (58.41 x 26) inside 28px group [1115.59, 6, 1174, 34]
+    groupEl._rect = { left: 1115.59, top: 6, right: 1174, bottom: 34, width: 58.41, height: 28 };
+    trig.offsetWidth = 58;
+    trig.offsetHeight = 26;
+
+    // 1. At moment of click release, :active scale(0.94) shrinks trigger bounding box inward around center (1144.795, 20)
+    trig._rect = { left: 1117.34, top: 7.78, right: 1172.25, bottom: 32.22, width: 54.91, height: 24.44 };
+    trig.dispatchEvent({ type: 'click' });
+    assert.equal(bar.getOpenPanel(), 'quota');
+    assert.equal(pop.style.left, '786px');
+    assert.equal(pop.style.top, '39px');
+
+    // 2. After 100ms :active transition settles back to transform: none, liveness/quota reposition & Usage tab click keep 0px delta
+    activeTransform = 'none';
+    trig._rect = { left: 1115.59, top: 7, right: 1174, bottom: 33, width: 58.41, height: 26 };
+    bar.reposition();
+    assert.equal(pop.style.left, '786px');
+    assert.equal(pop.style.top, '39px');
+
+    bar.shadow.querySelector('[data-tab="usage"]').dispatchEvent({ type: 'click' });
+    assert.equal(bar.getOpenPanel(), 'usage');
+    assert.equal(pop.style.left, '786px');
+    assert.equal(pop.style.top, '39px');
+
+    // 3. Standalone getUnscaledRect also recovers unscaled bounds via CSS matrix or offsetWidth/offsetHeight fallback
+    activeTransform = 'scale(0.94)';
+    trig._rect = { left: 1117.34, top: 7.78, right: 1172.25, bottom: 32.22, width: 54.91, height: 24.44 };
+    const unscaledViaCss = uiKit.getUnscaledRect(trig, win);
+    assert.equal(Math.round(unscaledViaCss.right), 1174);
+    assert.equal(Math.round(unscaledViaCss.bottom), 33);
+
+    const unscaledViaOffset = uiKit.getUnscaledRect(trig, null);
+    assert.equal(Math.round(unscaledViaOffset.right - 388), 786);
+    assert.equal(Math.round(unscaledViaOffset.bottom + 6), 39);
+  } finally {
+    bar.dispose();
+  }
+});
+
+test('topbar: trigger tooltip locks to native 28px titlebar button slot, stays side="bottom" even when top > 48px, and uses compact-tooltip metrics', () => {
+  const { win, doc } = createFakeDom();
+  win.innerWidth = 1280;
+  win.innerHeight = 820;
+  win.devicePixelRatio = 2;
+
+  const row = doc.createElement('div');
+  const nativeOverviewBtn = doc.createElement('button');
+  // Simulate Linux titlebar below a tall header (y = 54..82 for 28px native h-7 button; 26px pill is y = 55..81)
+  nativeOverviewBtn._rect = { left: 1182, top: 54, right: 1210, bottom: 82, width: 28, height: 28 };
+  doc.body.appendChild(row);
+
+  const bar = topbarBar.createTopbarBar({ doc, win });
+  row.appendChild(bar.host);
+  row.appendChild(nativeOverviewBtn);
+
+  try {
+    const groupEl = bar.shadow.querySelector('.agt-topbar-group');
+    const trig = bar.shadow.querySelector('[data-trigger="telemetry"]');
+    const tip = bar.shadow.querySelector('.agt-tb-tip');
+
+    groupEl._rect = { left: 1116, top: 54, right: 1174, bottom: 82, width: 58, height: 28 };
+    trig._rect = { left: 1116, top: 55, right: 1174, bottom: 81, width: 58, height: 26 };
+    tip._rect = { left: 0, top: 0, right: 138, bottom: 27, width: 138, height: 27 };
+
+    bar.updateQuota({
+      summaryRings: {
+        window5h: { percent: 97, remainingFraction: 0.97 },
+        window7d: { percent: 96, remainingFraction: 0.96 }
+      }
+    });
+
+    trig.dispatchEvent({ type: 'pointerenter', target: trig });
+    assert.equal(tip.getAttribute('data-open'), 'true');
+    assert.equal(tip.getAttribute('data-native-tb'), 'true');
+    // Exact match to native button bottom (82) + sideOffset (6) = 88px (NOT 81 + 6 = 87px, and never flipped above despite top=55 > 48!)
+    assert.equal(tip.style.top, '88px');
+    assert.equal(tip.style.bottom, 'auto');
+
+    // Inside open popover, inner [data-tip] clears data-native-tb so popover tooltips retain normal rules
+    bar.openPanel('quota');
+    const refreshBtn = bar.shadow.querySelector('[data-action="refresh-quota"]');
+    refreshBtn._rect = { left: 1130, top: 140, right: 1152, bottom: 162, width: 22, height: 22 };
+    bar.shadow.querySelector('.agt-popover').dispatchEvent({ type: 'pointerover', target: refreshBtn });
+    assert.equal(tip.getAttribute('data-native-tb'), null);
+
+    assert.match(styles.TOPBAR_CSS, /\.agt-tb-tip\[data-native-tb="true"\]\s*\{[^}]*padding:\s*4px\s+8px;[^}]*line-height:\s*1\.4;/s);
   } finally {
     bar.dispose();
   }
