@@ -383,8 +383,8 @@ test('gates: host DOM contracts, check-compat evaluator, and dev-preview loopbac
       }
     }
 
-    // Verify all 7 subscription plan presets generate valid Quota & Usage snapshots
-    for (const plan of ['ultra20', 'ultra5', 'ultra', 'pro', 'plus', 'team', 'free']) {
+    // Verify all subscription plan presets generate valid Quota & Usage snapshots
+    for (const plan of ['ultra20', 'ultra5', 'ultra', 'pro', 'plus', 'team', 'starter', 'free']) {
       const quota = previewData.buildQuotaSnapshot(plan);
       const usage = previewData.buildUsageReport(plan, { period: '30D' });
       assert.ok(quota.profile.planBadge);

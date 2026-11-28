@@ -12,6 +12,8 @@
     BTW: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
     SUB_VERIFIER: '33333333-4444-4555-8666-777777777777',
     SUB_SECURITY: '77777777-8888-4999-8aaa-bbbbbbbbbbbb',
+    SUB_SCHEMA: '55555555-6666-4777-8888-999999999999',
+    SUB_BENCH: 'bbbbbbbb-cccc-4ddd-8eee-ffffffffffff',
     SUB_RUNNER: '99999999-aaaa-4bbb-8ccc-dddddddddddd'
   });
 
@@ -21,7 +23,7 @@
 
   const PLAN_PRESETS = Object.freeze({
     ultra20: {
-      profile: makeProfile('Naerelyth Zhou', 'pilot@antigravity.dev', 'NZ', 'Ultra', 'Google AI Ultra (20x)'),
+      profile: makeProfile('Alex Morgan', 'alex@acme.example', 'AM', 'Ultra', 'Google AI Ultra (20x)'),
       ring5h: { percent: 88, countdown: '3h 42m' },
       ring7d: { percent: 74, countdown: '4d 18h' },
       claude5h: { percent: 95, countdown: '4h 15m' },
@@ -32,7 +34,7 @@
       usageScale: 1.8
     },
     ultra5: {
-      profile: makeProfile('Naerelyth Zhou', 'pilot@antigravity.dev', 'NZ', 'Ultra', 'Google AI Ultra (5x)'),
+      profile: makeProfile('Alex Morgan', 'alex@acme.example', 'AM', 'Ultra', 'Google AI Ultra (5x)'),
       ring5h: { percent: 79, countdown: '2h 54m' },
       ring7d: { percent: 62, countdown: '3d 21h' },
       claude5h: { percent: 86, countdown: '3h 10m' },
@@ -43,7 +45,7 @@
       usageScale: 1.0
     },
     ultra: {
-      profile: makeProfile('Naerelyth Zhou', 'pilot@antigravity.dev', 'NZ', 'Ultra', 'Google AI Ultra'),
+      profile: makeProfile('Alex Morgan', 'alex@acme.example', 'AM', 'Ultra', 'Google AI Ultra'),
       ring5h: { percent: 72, countdown: '2h 18m' },
       ring7d: { percent: 58, countdown: '3d 06h' },
       claude5h: { percent: 80, countdown: '2h 45m' },
@@ -76,7 +78,7 @@
       usageScale: 0.28
     },
     team: {
-      profile: makeProfile('Platform Eng', 'eng@acme-corp.example', 'PE', 'Team', 'Google Workspace Team'),
+      profile: makeProfile('Platform Eng', 'eng@acme-corp.example', 'PE', 'Team', 'Gemini Code Assist'),
       ring5h: { percent: 83, countdown: '3h 12m' },
       ring7d: { percent: 77, countdown: '5d 11h' },
       claude5h: { percent: 76, countdown: '2h 40m' },
@@ -86,8 +88,19 @@
       todayTokens: 8100000,
       usageScale: 0.9
     },
+    starter: {
+      profile: makeProfile('Explorer User', 'explorer@example.com', 'EU', 'Starter', 'Starter Quota'),
+      ring5h: { percent: 11, countdown: '19m' },
+      ring7d: { percent: 26, countdown: '1d 08h' },
+      claude5h: { percent: 100, countdown: '—' },
+      claude7d: { percent: 100, countdown: '—' },
+      geminiCycle: { totalTokens: 3100000, costUsd: 1.18, isPriced: true, hasUnpriced: false },
+      claudeCycle: { totalTokens: 0, costUsd: null, isPriced: false, hasUnpriced: false },
+      todayTokens: 920000,
+      usageScale: 0.12
+    },
     free: {
-      profile: makeProfile('Explorer User', 'explorer@example.com', 'EU', 'Free', 'Free'),
+      profile: makeProfile('Explorer User', 'explorer@example.com', 'EU', 'Starter', 'Starter Quota'),
       ring5h: { percent: 11, countdown: '19m' },
       ring7d: { percent: 26, countdown: '1d 08h' },
       claude5h: { percent: 100, countdown: '—' },
@@ -196,7 +209,7 @@
   function buildSubagentItems(scenario, nowMs) {
     const verifierItem = {
       conversationId: CONV_IDS.SUB_VERIFIER,
-      title: 'Codebase Architecture Verifier',
+      title: 'Gateway Architecture Verifier',
       kind: 'subagent',
       swarmRole: scenario === 'orchestrator' ? 'verifier' : '',
       status: 'Done',
@@ -212,7 +225,10 @@
       totalTokens: 500000,
       currentContextTokens: 108000,
       cacheHitRate: 0.81,
+      lastTurnCacheHitRate: 0.86,
       outputSpeedTps: 112,
+      latestSpeedTps: 116,
+      p50TtftMs: 1950,
       avgTtftMs: 2100,
       modelTimeMs: 96000,
       toolTimeMs: 8200,
@@ -222,7 +238,7 @@
     };
     const securityItem = {
       conversationId: CONV_IDS.SUB_SECURITY,
-      title: 'Security Gate & SSRF Auditor',
+      title: 'Rate-Limit & Header Auditor',
       kind: 'subagent',
       swarmRole: scenario === 'orchestrator' ? 'security' : '',
       status: 'Done',
@@ -246,11 +262,63 @@
       waterline: makeWaterline(64000, 512000, false),
       cost: { priced: true, costUsd: 0.16 }
     };
-    if (scenario !== 'critical') return [verifierItem, securityItem];
+    const schemaItem = {
+      conversationId: CONV_IDS.SUB_SCHEMA,
+      title: 'OpenAPI Contract Validator',
+      kind: 'subagent',
+      swarmRole: scenario === 'orchestrator' ? 'contracts' : '',
+      status: 'Done',
+      modelDisplayName: 'Gemini 4 Neon',
+      modelDisplayNameWithEffort: 'Gemini 4 Neon (high)',
+      shortModel: 'Neon',
+      turns: 2,
+      steps: 14,
+      inputTokens: 84000,
+      outputTokens: 11600,
+      cacheReadTokens: 328400,
+      thinkingOutputTokens: 6100,
+      totalTokens: 424000,
+      currentContextTokens: 328000,
+      cacheHitRate: 0.8,
+      outputSpeedTps: 119,
+      avgTtftMs: 1640,
+      modelTimeMs: 74000,
+      toolTimeMs: 6400,
+      compaction: { compacted: false, count: 0 },
+      waterline: makeWaterline(328000, 512000, false),
+      cost: { priced: true, costUsd: 0.43 }
+    };
+    const benchItem = {
+      conversationId: CONV_IDS.SUB_BENCH,
+      title: 'Cache Stampede Stress Analyzer',
+      kind: 'subagent',
+      swarmRole: scenario === 'orchestrator' ? 'perf' : '',
+      status: 'Done',
+      modelDisplayName: 'Gemini 4 Neon',
+      modelDisplayNameWithEffort: 'Gemini 4 Neon (high)',
+      shortModel: 'Neon',
+      turns: 2,
+      steps: 16,
+      inputTokens: 96000,
+      outputTokens: 13800,
+      cacheReadTokens: 394200,
+      thinkingOutputTokens: 7200,
+      totalTokens: 504000,
+      currentContextTokens: 394000,
+      cacheHitRate: 0.804,
+      outputSpeedTps: 124,
+      avgTtftMs: 1520,
+      modelTimeMs: 82000,
+      toolTimeMs: 9100,
+      compaction: { compacted: false, count: 0 },
+      waterline: makeWaterline(394000, 512000, false),
+      cost: { priced: true, costUsd: 0.52 }
+    };
+    if (scenario !== 'critical') return [schemaItem, securityItem, benchItem, verifierItem];
 
     const runningItem = {
       conversationId: CONV_IDS.SUB_RUNNER,
-      title: 'Live Browser Pixel Inspector',
+      title: 'Live Browser E2E Inspector',
       kind: 'subagent',
       swarmRole: '',
       status: 'Running',
@@ -266,8 +334,11 @@
       totalTokens: 360000,
       currentContextTokens: 432000,
       cacheHitRate: 0.82,
-      outputSpeedTps: 164,
-      avgTtftMs: 540,
+      lastTurnCacheHitRate: 0.864,
+      outputSpeedTps: 156,
+      latestSpeedTps: 164,
+      p50TtftMs: 540,
+      avgTtftMs: 580,
       lastCallTimestampMs: nowMs - 4000,
       modelTimeMs: 44000,
       toolTimeMs: 19200,
@@ -275,7 +346,7 @@
       waterline: makeWaterline(432000, 512000, false),
       cost: { priced: true, costUsd: 0.19 }
     };
-    return [runningItem, verifierItem, securityItem];
+    return [runningItem, schemaItem, benchItem, verifierItem, securityItem];
   }
 
   function buildSessionSnapshot(conversationId, scenario = 'normal', nowMs = Date.now()) {
@@ -517,7 +588,7 @@
         makeCat('skills', 'Skills', 3860, {
           countLabel: '25 loaded',
           isEstimated: true,
-          items: [['docx', 410], ['planning-with-files-zh', 380], ['antigravity-guide', 290]],
+          items: [['frontend-design', 410], ['tdd', 380], ['antigravity-guide', 290]],
           moreCount: 22,
           moreLabel: '+22 more (incl. guide)',
           moreTokens: 2780
@@ -568,7 +639,7 @@
         makeCat('mcp_tools', 'MCP Tools', 240, {
           countLabel: '1 server',
           isEstimated: true,
-          items: [['codegraph · 1 lazy', 128], ['MCP instructions', 112]]
+          items: [['postgres · 1 lazy', 128], ['MCP instructions', 112]]
         }),
         makeCat('subagents', 'Subagents', 2980, {
           countLabel: '4 agents',
@@ -578,7 +649,7 @@
         makeCat('skills', 'Skills', 3860, {
           countLabel: '25 loaded',
           isEstimated: true,
-          items: [['docx', 410], ['planning-with-files-zh', 380], ['antigravity-guide', 290]],
+          items: [['frontend-design', 410], ['tdd', 380], ['antigravity-guide', 290]],
           moreCount: 22,
           moreLabel: '+22 more (incl. guide)',
           moreTokens: 2780
@@ -608,7 +679,7 @@
         makeCat('mcp_tools', 'MCP Tools', 480, {
           countLabel: '1 server',
           isEstimated: true,
-          items: [['codegraph · codegraph_explore (lazy)', 290], ['MCP server instructions', 190]]
+          items: [['postgres · query_explain (lazy)', 290], ['MCP server instructions', 190]]
         }),
         makeCat('subagents', 'Subagents', 2980, {
           countLabel: '4 agents',
@@ -618,7 +689,7 @@
         makeCat('skills', 'Skills', 3860, {
           countLabel: '25 loaded',
           isEstimated: true,
-          items: [['docx', 410], ['planning-with-files-zh', 380], ['antigravity-guide', 290], ['agy-customizations', 240], ['plugin', 220]],
+          items: [['frontend-design', 410], ['tdd', 380], ['antigravity-guide', 290], ['write-spec', 240], ['plugin', 220]],
           moreCount: 20,
           moreLabel: '+20 more (incl. guide)',
           moreTokens: 2320
@@ -677,74 +748,133 @@
     const scale = tier.usageScale;
     const heatmap = Array.from({ length: 30 }, (_, idx) => {
       const d = new Date(nowMs - (29 - idx) * 86400000).toISOString().slice(0, 10);
-      const pattern = (idx * 7 + 3) % 5;
-      const tok = Math.round(pattern * 4800000 * scale);
+      const pattern = idx === 29 ? 3 : (idx * 7 + 3) % 5;
+      const tok = idx === 29 ? tier.todayTokens : Math.round(pattern * 4800000 * scale);
+      const cacheReadTokens = Math.round(tok * 0.885);
+      const outputTokens = Math.round(tok * 0.018);
+      const inputTokens = Math.max(0, tok - cacheReadTokens - outputTokens);
       return {
         dateKey: d,
         totalTokens: tok,
+        inputTokens,
+        outputTokens,
+        cacheReadTokens,
         costUsd: tok > 0 ? Math.round(tok * 0.00000052 * 100) / 100 : 0,
         hasUnpriced: planKey === 'team' && idx === 28,
+        sessionCount: tok > 0 ? Math.max(1, Math.round(pattern * 1.6)) : 0,
+        modelTimeMs: tok > 0 ? Math.round(pattern * 1650000 * Math.min(1.4, Math.max(0.35, scale))) : 0,
         level: pattern
       };
     });
 
-    const periodMult = period === 'ALL' ? 3.8 : period === '30D' ? 2.4 : 1;
+    const periodDays = period === 'ALL' ? 30 : period === '30D' ? 30 : 7;
+    const inPeriodDays = heatmap.slice(heatmap.length - periodDays);
+    const allMult = period === 'ALL' ? 1.45 : 1;
+    const periodTokens = Math.round(inPeriodDays.reduce((s, d) => s + d.totalTokens, 0) * allMult);
+    const activeDays = inPeriodDays.filter((d) => d.totalTokens > 0).length + (period === 'ALL' ? 12 : 0);
+    const activeChats = Math.max(1, Math.round(inPeriodDays.reduce((s, d) => s + d.sessionCount, 0) * allMult));
+    const periodModelTimeMs = Math.round(inPeriodDays.reduce((s, d) => s + d.modelTimeMs, 0) * allMult);
+    const periodCacheTok = Math.round(periodTokens * 0.894);
+    const periodOutTok = Math.round(periodTokens * 0.019);
+    const periodInTok = Math.max(0, periodTokens - periodCacheTok - periodOutTok);
+    const periodEstUsd = Math.round(periodTokens * 0.00000054 * 100) / 100;
+
     const selectedDay = selectedDateKey ? heatmap.find((h) => h.dateKey === selectedDateKey) : null;
-    const baseTokens = selectedDay ? Math.max(420000, selectedDay.totalTokens) : Math.round(96400000 * scale * periodMult);
-    const estUsd = Math.round(baseTokens * 0.00000054 * 100) / 100;
+    const scopeTokens = selectedDay ? selectedDay.totalTokens : periodTokens;
+    const scopeEstUsd = selectedDay ? selectedDay.costUsd : periodEstUsd;
+    const todayCostUsd = Math.round(tier.todayTokens * 0.00000052 * 100) / 100;
 
     return {
       profile: { ...tier.profile },
       data: {
-        today: { totalTokens: tier.todayTokens },
+        period,
+        selectedDateKey,
+        today: { totalTokens: tier.todayTokens, costUsd: todayCostUsd, hasUnpriced: false },
         summary: {
-          tokens: baseTokens,
-          estUsd,
+          tokens: periodTokens,
+          inputTokens: periodInTok,
+          outputTokens: periodOutTok,
+          cacheReadTokens: periodCacheTok,
+          cacheHitRate: periodCacheTok + periodInTok > 0 ? periodCacheTok / (periodCacheTok + periodInTok) : null,
+          modelTimeMs: periodModelTimeMs,
+          activeDays,
+          activeChats,
+          estUsd: periodEstUsd,
           hasUnpriced: planKey === 'team',
-          dailyAvgTokens: Math.round(baseTokens / (period === 'ALL' ? 45 : period === '30D' ? 30 : 7)),
-          avgPerChatTokens: Math.round(4820000 * Math.max(0.25, scale)),
-          activeDailyTimeMs: Math.round(5400000 * Math.min(1.6, Math.max(0.3, scale)))
+          dailyAvgTokens: activeDays > 0 ? Math.round(periodTokens / activeDays) : 0,
+          avgPerChatTokens: Math.round(periodTokens / activeChats),
+          activeDailyTimeMs: activeDays > 0 ? Math.round(periodModelTimeMs / activeDays) : 0
         },
         heatmap,
-        byModel: [
-          { displayName: 'Gemini 4 Neon', totalTokens: Math.round(baseTokens * 0.68), costUsd: Math.round(estUsd * 0.74 * 100) / 100, isPriced: true },
-          { displayName: 'Gemini 4 Carbon', totalTokens: Math.round(baseTokens * 0.22), costUsd: Math.round(estUsd * 0.16 * 100) / 100, isPriced: true },
-          {
-            displayName: planKey === 'team' ? 'Internal Custom Router' : 'Claude Sonnet 4.6',
-            totalTokens: Math.round(baseTokens * 0.1),
-            costUsd: planKey === 'team' ? null : Math.round(estUsd * 0.1 * 100) / 100,
-            isPriced: planKey !== 'team'
-          }
-        ],
-        topSessions: [
-          {
-            title: selectedDateKey ? `Session on ${selectedDateKey} · HUD refinement` : 'agy-pitot HUD telemetry & clean-room architecture',
-            primaryModel: { displayName: 'Gemini 4 Neon' },
-            subagentCount: 4,
-            totalTokens: Math.round(baseTokens * 0.28),
-            costUsd: Math.round(estUsd * 0.31 * 100) / 100,
-            isPriced: true,
-            hasUnpriced: false
-          },
-          {
-            title: 'Chromium SkiaGraphite Vulkan SVG damage analysis',
-            primaryModel: { displayName: 'Gemini 4 Neon' },
-            subagentCount: 2,
-            totalTokens: Math.round(baseTokens * 0.17),
-            costUsd: Math.round(estUsd * 0.19 * 100) / 100,
-            isPriced: true,
-            hasUnpriced: false
-          },
-          {
-            title: 'Protobuf CortexStepCheckpoint & streaming TPS audit',
-            primaryModel: { displayName: 'Gemini 4 Carbon' },
-            subagentCount: 1,
-            totalTokens: Math.round(baseTokens * 0.11),
-            costUsd: Math.round(estUsd * 0.09 * 100) / 100,
-            isPriced: true,
-            hasUnpriced: false
-          }
-        ]
+        byModel:
+          scopeTokens > 0
+            ? [
+                {
+                  displayName: 'Gemini 4 Neon',
+                  totalTokens: Math.round(scopeTokens * 0.68),
+                  shareRatio: 0.68,
+                  callCount: Math.max(4, Math.round(activeChats * 6.5)),
+                  sessionCount: Math.max(1, Math.round(activeChats * 0.75)),
+                  costUsd: Math.round(scopeEstUsd * 0.74 * 100) / 100,
+                  isPriced: true
+                },
+                {
+                  displayName: 'Gemini 4 Carbon',
+                  totalTokens: Math.round(scopeTokens * 0.22),
+                  shareRatio: 0.22,
+                  callCount: Math.max(2, Math.round(activeChats * 2.8)),
+                  sessionCount: Math.max(1, Math.round(activeChats * 0.35)),
+                  costUsd: Math.round(scopeEstUsd * 0.16 * 100) / 100,
+                  isPriced: true
+                },
+                {
+                  displayName: planKey === 'team' ? 'Internal Custom Router' : 'Claude Sonnet 4.6',
+                  totalTokens: Math.round(scopeTokens * 0.1),
+                  shareRatio: 0.1,
+                  callCount: Math.max(1, Math.round(activeChats * 1.2)),
+                  sessionCount: Math.max(1, Math.round(activeChats * 0.2)),
+                  costUsd: planKey === 'team' ? null : Math.round(scopeEstUsd * 0.1 * 100) / 100,
+                  isPriced: planKey !== 'team'
+                }
+              ]
+            : [],
+        topSessions:
+          scopeTokens > 0
+            ? [
+                {
+                  title: selectedDateKey
+                    ? `Session on ${selectedDateKey} · Auth cache refactor`
+                    : 'Refactor auth token cache & sliding-window rate limiter',
+                  primaryModel: { displayName: 'Gemini 4 Neon' },
+                  subagentCount: 4,
+                  totalTokens: Math.round(scopeTokens * 0.28),
+                  costUsd: Math.round(scopeEstUsd * 0.31 * 100) / 100,
+                  isPriced: true,
+                  hasUnpriced: false,
+                  lastActiveMs: nowMs - 2 * 3600 * 1000
+                },
+                {
+                  title: 'WebSocket reconnect backoff & stream multiplexing',
+                  primaryModel: { displayName: 'Gemini 4 Neon' },
+                  subagentCount: 2,
+                  totalTokens: Math.round(scopeTokens * 0.17),
+                  costUsd: Math.round(scopeEstUsd * 0.19 * 100) / 100,
+                  isPriced: true,
+                  hasUnpriced: false,
+                  lastActiveMs: nowMs - 22 * 3600 * 1000
+                },
+                {
+                  title: 'PostgreSQL read-replica pool & query index audit',
+                  primaryModel: { displayName: 'Gemini 4 Carbon' },
+                  subagentCount: 1,
+                  totalTokens: Math.round(scopeTokens * 0.11),
+                  costUsd: Math.round(scopeEstUsd * 0.09 * 100) / 100,
+                  isPriced: true,
+                  hasUnpriced: false,
+                  lastActiveMs: nowMs - 3 * 86400 * 1000
+                }
+              ]
+            : []
       }
     };
   }

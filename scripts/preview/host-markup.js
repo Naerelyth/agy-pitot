@@ -1,72 +1,20 @@
 'use strict';
 
 /**
- * 1:1 Antigravity 2.0 host DOM markup & crisp vector iconography for local preview.
+ * 1:1 Antigravity 2.0 host DOM markup for local preview workbench:
+ * - 30px title-menu-bar + 40px unified @container/titlebar with hoisted SidePanelV2 tab strip
+ * - 232px collapsible project/conversation left sidebar
+ * - Full-height inset main conversation pane (768px prose column, file chips, worker tree, diff review bar, feedback row)
+ * - Double-ring .surface-composer with Turbo permissions pill & stateful voice/send button
  * Strictly dev-only (never packaged into app.asar).
  */
 
 const { HOST_PREVIEW_CSS } = require('./host-styles');
+const { ICONS } = require('./host-icons');
 
-function msSvg(pathD, size = 18) {
-  return `<svg width="${size}" height="${size}" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true"><path d="${pathD}"/></svg>`;
+function buildFileChip(name, ext = 'TS') {
+  return `<span class="agy-file-chip"><span class="agy-file-ext">${ext}</span><span>${name}</span></span>`;
 }
-
-const ICONS = Object.freeze({
-  // Official Antigravity arch vector path (Qz in Antigravity webview, size=24 in wxd)
-  antigravityArch:
-    '<svg width="24" height="24" viewBox="0 0 180 180" fill="none" aria-hidden="true"><path d="M144.248 149.062C151.748 154.688 162.998 150.938 152.685 140.625C121.748 110.625 128.31 28.125 89.8727 28.125C51.4352 28.125 57.9977 110.625 27.0602 140.625C15.8102 151.875 27.9977 154.688 35.4977 149.062C64.5602 129.375 62.6852 94.6875 89.8727 94.6875C117.06 94.6875 115.185 129.375 144.248 149.062Z" fill="currentColor"/></svg>',
-  // Official Material Symbols vector paths from Antigravity v2.35.2 TNa icon registry (size=18 in HeaderButtonIcon ZX)
-  sidebarClosed: msSvg(
-    'M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM320-200V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H320Zm60,0H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Zm-60,0H212.31q-4.62,0-8.46,0T200-200t3.85,0t8.46,0H320Z'
-  ),
-  sidebarOpen: msSvg(
-    'M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM380-200H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H380v560Z'
-  ),
-  arrowBack: msSvg('M294.92-450L522.77-222.15L480-180L180-480L480-780l42.77,42.15L294.92-510H780v60H294.92Z'),
-  arrowForward: msSvg('M665.08-450H180v-60H665.08L437.23-737.85L480-780L780-480L480-180l-42.77-42.15L665.08-450Z'),
-  search: msSvg(
-    'M781.69-136.92L530.46-388.16q-30,24.77-69,38.77t-80.69,14q-102.46,0-173.54-71.08T136.16-580t71.08-173.54t173.54-71.08t173.54,71.08T625.38-580q0,42.85-14.38,81.85t-38.38,67.85L823.84-179.08l-42.15,42.15ZM380.77-395.38q77.31,0 130.96-53.65T565.39-580T511.73-710.96T380.77-764.62T249.81-710.96T196.15-580t53.65,130.96t130.96,53.65Z'
-  ),
-  moreVert: msSvg(
-    'M480-189.23q-24.75,0-42.37-17.62T420-249.23t17.62-42.37T480-309.23t42.37,17.62T540-249.23t-17.62,42.37T480-189.23ZM480-420q-24.75,0-42.37-17.62T420-480t17.62-42.37T480-540t42.37,17.62T540-480t-17.62,42.37T480-420Zm0-230.77q-24.75,0-42.37-17.62T420-710.77t17.62-42.37T480-770.77t42.37,17.62T540-710.77t-17.62,42.37T480-650.77Z'
-  ),
-  overviewPanel: msSvg(
-    'M290-290H550v-60H290v60Zm0-160H670v-60H290v60Zm0-160H670v-60H290v60ZM212.31-140Q182-140 161-161t-21-51.31V-747.69Q140-778 161-799t51.31-21H747.69Q778-820 799-799t21,51.31v535.38Q820-182 799-161t-51.31,21H212.31Zm0-60H747.69q4.62,0 8.46-3.85t3.85-8.46V-747.69q0-4.62-3.85-8.46T747.69-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85Z'
-  ),
-  // Official TerminalSquareIcon (Vz in Antigravity webview, rendered at 18x18 in Pkd)
-  terminal:
-    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M4.02975 19.9703C4.38308 20.3234 4.80908 20.5 5.30775 20.5H18.6923C19.1909 20.5 19.6169 20.3234 19.9703 19.9703C20.3234 19.6169 20.5 19.1909 20.5 18.6923V5.30775C20.5 4.80908 20.3234 4.38308 19.9703 4.02975C19.6169 3.67658 19.1909 3.5 18.6923 3.5H5.30775C4.80908 3.5 4.38308 3.67658 4.02975 4.02975C3.67658 4.38308 3.5 4.80908 3.5 5.30775V18.6923C3.5 19.1909 3.67658 19.6169 4.02975 19.9703ZM5.09625 5.09625C5.16025 5.03208 5.23075 5 5.30775 5H18.6923C18.7693 5 18.8398 5.03208 18.9038 5.09625C18.9679 5.16025 19 5.23075 19 5.30775V18.6923C19 18.7693 18.9679 18.8398 18.9038 18.9038C18.8398 18.9679 18.7693 19 18.6923 19H5.30775C5.23075 19 5.16025 18.9679 5.09625 18.9038C5.03208 18.8398 5 18.7693 5 18.6923V5.30775C5 5.23075 5.03208 5.16025 5.09625 5.09625Z" fill="currentColor"/><path d="M11.25 15.8122C11.0375 15.8122 10.8594 15.7403 10.7158 15.5965C10.5719 15.4526 10.5 15.2745 10.5 15.062C10.5 14.8493 10.5719 14.6712 10.7158 14.5277C10.8594 14.384 11.0375 14.3122 11.25 14.3122H15.25C15.4625 14.3122 15.6406 14.3841 15.7842 14.528C15.9281 14.6718 16 14.85 16 15.0625C16 15.2751 15.9281 15.4532 15.7842 15.5967C15.6406 15.7404 15.4625 15.8122 15.25 15.8122H11.25Z" fill="currentColor"/><path d="M7.223 8.49222L8.72689 9.99995L7.22795 11.4915C7.07928 11.6401 7.00495 11.8167 7.00495 12.0212C7.00495 12.2257 7.07928 12.4023 7.22795 12.551C7.37661 12.6996 7.5517 12.774 7.7532 12.774C7.95453 12.774 8.1307 12.6996 8.2817 12.551L10.2076 10.6327C10.3883 10.4519 10.4786 10.2409 10.4786 9.99995C10.4786 9.75895 10.3883 9.54803 10.2076 9.3672L8.27675 7.43272C8.12575 7.28405 7.94959 7.20972 7.74825 7.20972C7.54675 7.20972 7.37166 7.28405 7.223 7.43272C7.07433 7.58138 7 7.75797 7 7.96247C7 8.16697 7.07433 8.34355 7.223 8.49222Z" fill="currentColor"/></svg>',
-  fullscreen: msSvg(
-    'M200-200h98.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T298.46-140H176.16q-15.37,0-25.76-10.39T140-176.16V-298.46q0-12.75 8.63-21.37t21.38-8.62t21.37,8.62T200-298.46V-200Zm560.38,0v-98.46q0-12.75 8.63-21.37t21.38-8.62t21.37,8.62t8.62,21.37v122.31q0,15.37-10.39,25.76T784.23-140H661.92q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T661.92-200h98.46ZM200-760v98.46q0,12.75-8.63,21.37t-21.38,8.62t-21.37-8.62T140-661.54V-783.84q0-15.37 10.39-25.76T176.16-820H298.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37T298.46-760H200Zm560.38,0H661.92q-12.75,0-21.37-8.63t-8.62-21.38t8.62-21.37T661.92-820H784.23q15.37,0 25.76,10.39t10.39,25.76v122.31q0,12.75-8.63,21.37t-21.38,8.62T769-640.16t-8.62-21.37V-760Z'
-  ),
-  fullscreenExit: msSvg(
-    'M268.46-268.46H170q-12.75,0-21.37-8.63T140-298.48t8.62-21.37T170-328.46H292.31q15.37,0 25.76,10.39t10.39,25.76V-170q0,12.75-8.63,21.37T298.45-140t-21.37-8.62T268.46-170v-98.46Zm423.46,0V-170q0,12.75-8.63,21.37T661.91-140t-21.37-8.62T631.92-170V-292.31q0-15.37 10.39-25.76t25.76-10.39H790.38q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37t-21.37,8.62H691.92ZM268.46-691.54V-790q0-12.75 8.63-21.37T298.48-820t21.37,8.62T328.46-790v122.31q0,15.37-10.39,25.76t-25.76,10.39H170q-12.75,0-21.37-8.63T140-661.55t8.62-21.37T170-691.54h98.46Zm423.46,0h98.46q12.75,0 21.37,8.63t8.62,21.38t-8.62,21.37t-21.37,8.62H668.08q-15.37,0-25.76-10.39t-10.39-25.76V-790q0-12.75 8.63-21.37T661.94-820t21.37,8.62T691.92-790v98.46Z'
-  ),
-  auxSidebarClosed: msSvg(
-    'M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM640-200H747.69q4.62,0 8.46,0t3.85,0V-747.69q0-4.62-3.85-8.46T747.69-760H640v560Zm-60,0V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Z'
-  ),
-  auxSidebarOpen: msSvg(
-    'M212.31-140q-29.92,0-51.11-21.19T140-212.31V-747.69q0-29.92 21.19-51.11T212.31-820H747.69q29.92,0 51.11,21.19T820-747.69v535.38q0,29.92-21.19,51.11T747.69-140H212.31ZM580-200V-760H212.31q-4.62,0-8.46,3.85T200-747.69v535.38q0,4.62 3.85,8.46t8.46,3.85H580Z'
-  ),
-  plusAttach: msSvg(
-    'M450-450H250q-12.75,0-21.37-8.63T220-480.01t8.62-21.37T250-510H450V-710q0-12.75 8.63-21.37T480.01-740t21.37,8.62T510-710v200H710q12.75,0 21.37,8.63T740-479.99t-8.62,21.37T710-450H510v200q0,12.75-8.63,21.37T479.99-220t-21.37-8.62T450-250V-450Z',
-    16
-  ),
-  chevronDown: msSvg('M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z', 14),
-  robot: msSvg(
-    'M180-140V-320.85q0-29.84 21.24-51.03t51.07-21.19H707.69q29.83,0 51.07,21.24T780-320.77V-140H180ZM365.77-448.46q-77.09,0-131.43-54.34T180-634.23t54.34-131.43T365.77-820H594.23q77.09,0 131.43,54.34T780-634.23T725.66-502.8T594.23-448.46H365.77ZM240-200H720V-320.77q0-5.39-3.46-8.85t-8.85-3.46H252.31q-5.39,0-8.85,3.46T240-320.77V-200ZM365.77-508.46H594.23q52.69,0 89.23-36.54T720-634.23t-36.54-89.23T594.23-760H365.77q-52.69,0-89.23,36.54T240-634.23T276.54-545t89.23,36.54Zm24.65-101.1q9.96-9.95 9.96-24.65t-9.95-24.67t-24.65-9.96t-24.67,9.95t-9.96,24.65t9.95,24.67t24.65,9.96t24.67-9.95Zm228.46,0q9.96-9.95 9.96-24.65t-9.95-24.67t-24.65-9.96t-24.67,9.95t-9.96,24.65t9.95,24.67t24.65,9.96t24.67-9.95Z',
-    14
-  ),
-  mic: msSvg(
-    'M409.04-449.04Q380-478.08 380-520V-760q0-41.92 29.04-70.96T480-860t70.96,29.04T580-760v240q0,41.92-29.04,70.96T480-420t-70.96-29.04ZM450-130V-261.85q-99-11.31-164.5-84.92T220-520h60q0,83 58.5,141.5T480-320t141.5-58.5T680-520h60q0,99.61-65.5,173.23T510-261.85V-130H450Zm58.5-361.5Q520-503 520-520V-760q0-17-11.5-28.5T480-800t-28.5,11.5T440-760v240q0,17 11.5,28.5T480-480t28.5-11.5Z',
-    16
-  ),
-  sendUp: msSvg('M450-180V-665.08L222.15-437.23L180-480L480-780L780-480l-42.15,42.77L510-665.08V-180H450Z', 16),
-  close: msSvg(
-    'M480-437.85L277.08-234.92q-8.31,8.31-20.88,8.5t-21.27-8.5T226.23-256t8.69-21.08L437.85-480L234.92-682.92q-8.31-8.31-8.5-20.88t8.5-21.27T256-733.77t21.08,8.69L480-522.15L682.92-725.08q8.31-8.31 20.88-8.5t21.27,8.5T733.77-704t-8.69,21.08L522.15-480L725.08-277.08q8.31,8.31 8.5,20.88t-8.5,21.27T704-226.23t-21.08-8.69L480-437.85Z',
-    16
-  )
-});
 
 function buildPreviewHtml() {
   return `<!doctype html>
@@ -78,57 +26,78 @@ function buildPreviewHtml() {
   <style>${HOST_PREVIEW_CSS}</style>
 </head>
 <body class="dark" data-agy-theme data-agy-font="google-sans">
+  <!-- 1. Authentic 30px Linux/Win Menu Bar (shown on Linux host, hidden on macOS) -->
+  <div class="agy-title-menubar" id="host-title-menubar" data-testid="title-menu-bar">
+    <div class="agy-menubar-items">
+      <button type="button" class="agy-menubar-btn">Antigravity</button>
+      <button type="button" class="agy-menubar-btn">Workspace</button>
+      <button type="button" class="agy-menubar-btn">View</button>
+      <button type="button" class="agy-menubar-btn">Window</button>
+    </div>
+    <div class="agy-win-controls" aria-hidden="true">
+      <span class="agy-win-btn">&#x2013;</span>
+      <span class="agy-win-btn">&#x25A1;</span>
+      <span class="agy-win-btn">&#x2715;</span>
+    </div>
+  </div>
+
+  <!-- 2. Authentic 40px Unified Shell Header (@container/titlebar) -->
   <div class="agy-shell-header">
     <header class="host-topbar @container/titlebar">
-      <div class="agy-topbar-left-region min-w-0 flex items-center">
-        <div id="host-left-nav-wrap" class="agy-nav-left-outer">
-          <button type="button" class="agy-app-logo-btn" data-testid="app-icon-new-conversation-button" aria-label="New Conversation" data-host-tip="New Conversation">
-            ${ICONS.antigravityArch}
+      <div id="host-left-nav-wrap" class="agy-nav-left-outer">
+        <button type="button" class="agy-app-logo-btn" data-testid="app-icon-new-conversation-button" aria-label="New Conversation" data-host-tip="New Conversation">
+          ${ICONS.antigravityArch}
+        </button>
+        <div id="host-left-nav-cluster" class="agy-nav-cluster flex items-center gap-1">
+          <button type="button" class="agy-header-icon-btn" data-testid="sidebar-toggle" aria-expanded="true" aria-label="Toggle Sidebar" data-host-tip="Toggle Sidebar|Ctrl+B">
+            <span class="agy-icon-when-closed">${ICONS.sidebarClosed}</span>
+            <span class="agy-icon-when-open">${ICONS.sidebarOpen}</span>
           </button>
-          <div id="host-left-nav-cluster" class="agy-nav-cluster flex items-center gap-1">
-            <button type="button" class="agy-header-icon-btn" data-testid="sidebar-toggle" aria-expanded="true" aria-label="Toggle Sidebar" data-host-tip="Toggle Sidebar|Ctrl+B">
-              <span class="agy-icon-when-closed">${ICONS.sidebarClosed}</span>
-              <span class="agy-icon-when-open">${ICONS.sidebarOpen}</span>
+          <div class="agy-nav-arrows flex items-center gap-1">
+            <button type="button" class="agy-header-icon-btn" aria-label="Go Back" data-host-tip="Go Back|Alt+Left">
+              ${ICONS.arrowBack}
             </button>
-            <div class="agy-nav-arrows flex items-center gap-1">
-              <button type="button" class="agy-header-icon-btn" aria-label="Go Back" data-host-tip="Go Back|Alt+Left">
-                ${ICONS.arrowBack}
-              </button>
-              <button type="button" class="agy-header-icon-btn" aria-label="Go Forward" disabled data-host-tip="Go Forward|Alt+Right">
-                ${ICONS.arrowForward}
-              </button>
-            </div>
-            <button type="button" class="agy-header-icon-btn" data-testid="sidebar-search-button" aria-label="Search Conversations" data-host-tip="Search Conversations|Ctrl+K">
-              ${ICONS.search}
+            <button type="button" class="agy-header-icon-btn" aria-label="Go Forward" disabled data-host-tip="Go Forward|Alt+Right">
+              ${ICONS.arrowForward}
             </button>
           </div>
+          <button type="button" class="agy-header-icon-btn" data-testid="sidebar-search-button" aria-label="Search Conversations" data-host-tip="Search Conversations|Ctrl+K">
+            ${ICONS.search}
+          </button>
         </div>
-
-        <nav class="agy-topbar-breadcrumb" aria-label="Breadcrumb">
-          <span class="agy-breadcrumb-seg">ag-vario</span>
-          <span class="agy-breadcrumb-sep" aria-hidden="true">/</span>
-          <span id="host-conv-title" class="agy-breadcrumb-cur">agy-pitot HUD telemetry refinement</span>
-        </nav>
       </div>
 
-      <div class="agy-topbar-right-shell shrink-0 flex items-center">
-        <div class="agy-pane-toolbar flex items-center justify-end shrink-0" data-testid="pane-titlebar-toolbar">
-          <div id="host-pane-toolbar-inner" class="agy-pane-toolbar-inner flex items-center gap-1">
-            <button type="button" class="agy-header-icon-btn" data-testid="titlebar-more-actions" aria-label="More actions" data-host-tip="More actions">
-              ${ICONS.moreVert}
-            </button>
-            <button type="button" class="agy-open-ide-btn" data-testid="open-editor-single" data-host-tip="Open in Antigravity IDE" hidden>
-              <span>Open IDE</span>
-            </button>
-            <button type="button" class="agy-header-icon-btn" data-testid="toggle-overview-panel" data-overview-panel-toggle="" aria-pressed="false" aria-label="Toggle Overview Panel" data-host-tip="Toggle Overview Panel|Ctrl+Shift+O">
-              ${ICONS.overviewPanel}
-            </button>
-            <button type="button" class="agy-header-icon-btn" data-testid="toggle-bottom-terminal-panel" aria-pressed="false" aria-label="Toggle Terminal Panel" data-host-tip="Toggle Terminal Panel|Ctrl+\`" hidden>
-              ${ICONS.terminal}
-            </button>
-          </div>
+      <div id="host-topbar-main-track" class="agy-topbar-main-track" data-main-content-header="true">
+        <div class="agy-topbar-left-region min-w-0 flex items-center">
+          <nav class="agy-topbar-breadcrumb" aria-label="Breadcrumb">
+            <span class="agy-breadcrumb-seg">acme-web</span>
+            <span class="agy-breadcrumb-sep" aria-hidden="true">/</span>
+            <span id="host-conv-title" class="agy-breadcrumb-cur">Refactor Auth Token Cache &amp; Rate Limiter</span>
+          </nav>
         </div>
 
+        <div class="agy-topbar-right-shell shrink-0 flex items-center">
+          <div class="agy-pane-toolbar flex items-center justify-end shrink-0" data-testid="pane-titlebar-toolbar">
+            <div id="host-pane-toolbar-inner" class="agy-pane-toolbar-inner flex items-center gap-1">
+              <button type="button" class="agy-header-icon-btn" data-testid="titlebar-more-actions" aria-label="More actions" data-host-tip="More actions">
+                ${ICONS.moreVert}
+              </button>
+              <button type="button" class="agy-open-ide-btn" data-testid="open-editor-single" data-host-tip="Open in Antigravity IDE" hidden>
+                <span>Open IDE</span>
+              </button>
+              <button type="button" class="agy-header-icon-btn" data-testid="toggle-overview-panel" data-overview-panel-toggle="" aria-pressed="false" aria-label="Toggle Overview Panel" data-host-tip="Toggle Overview Panel|Ctrl+Shift+O">
+                ${ICONS.overviewPanel}
+              </button>
+              <button type="button" class="agy-header-icon-btn" data-testid="toggle-bottom-terminal-panel" aria-pressed="false" aria-label="Toggle Terminal Panel" data-host-tip="Toggle Terminal Panel|Ctrl+\`" hidden>
+                ${ICONS.terminal}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="host-topbar-aux-track" class="agy-topbar-aux-track" data-side-panel-strip="true" data-active-tab-id="newTab__empty" data-has-aux="false">
+        <div id="host-hoisted-tabs" class="agy-hoisted-tabs" hidden></div>
         <div id="host-static-right-cluster" class="agy-static-right-cluster flex items-center gap-1">
           <button type="button" class="agy-header-icon-btn" data-testid="toggle-maximize-pane" aria-expanded="false" aria-label="Maximize Pane" data-host-tip="Maximize Pane" hidden>
             <span class="agy-icon-when-closed">${ICONS.fullscreen}</span>
@@ -143,129 +112,540 @@ function buildPreviewHtml() {
     </header>
   </div>
 
-  <main class="host-stage">
-    <!-- 1. Primary Conversation Pane -->
-    <section id="main-pane" class="host-pane" style="width:640px" data-pane-id="pane-main">
-      <div data-testid="conversation-view" id="main-conv-view" data-cascade-id="11111111-2222-4333-8444-555555555555" style="display:flex;flex-direction:column;height:100%">
-        <div class="agy-transcript">
-          <div class="agy-msg-user" id="main-user-msg">Inspect context breakdown, subagent lineage, and quota dual-arc telemetry.</div>
-          <div class="agy-msg-agent" id="main-agent-msg">All 8 prompt categories, prompt cache split, and subagent timelines are live. Click any HUD pill below or hover rows inside Context &amp; Session popovers.</div>
-          <div class="agy-subagent-callout" id="main-subagent-callout" data-testid="subagent-node" data-cascade-id="33333333-4444-4555-8666-777777777777">
-            <span class="agy-subagent-callout-left">
-              ${ICONS.robot}
-              <span>Codebase Architecture Verifier</span>
-            </span>
-          </div>
+  <!-- 3. Authentic Sidebar + Docked .agy-inset-shell / .agy-sheet Stage -->
+  <div class="agy-shell-body agy-inset-shell">
+    <aside id="host-left-sidebar" class="agy-left-sidebar" aria-label="Workspace navigation">
+      <div class="agy-sb-nav">
+        <button type="button" class="agy-sb-item agy-sidebar-raised" data-testid="new-conversation-button">
+          ${ICONS.plusSm}<span>New Conversation</span>
+        </button>
+        <button type="button" class="agy-sb-item">
+          ${ICONS.automations}<span>Automations</span>
+        </button>
+        <button type="button" class="agy-sb-item">
+          ${ICONS.customizations}<span>Customizations</span>
+        </button>
+      </div>
+
+      <div class="agy-sb-sep"></div>
+
+      <div class="agy-sb-scroll">
+        <div class="agy-sb-sec-head">
+          <span>Projects</span>
+          <span class="agy-sb-sec-icons">${ICONS.filterLines}${ICONS.plusSm}</span>
         </div>
 
-        <div data-testid="agent-input-box" class="agy-composer-wrap">
-          <div class="agy-composer-frame">
-            <div class="surface-composer-card">
-              <div class="agy-composer-editor" contenteditable="true" spellcheck="false" data-placeholder="Ask Antigravity anything, @ to mention, / for workflows…"></div>
-              <div class="agy-composer-footer flex w-full items-center justify-between">
-                <div class="agy-footer-left-outer flex min-w-0 flex-1 items-center">
-                  <button type="button" class="agy-plus-btn" aria-label="Add attachment" data-host-tip="Add attachment">${ICONS.plusAttach}</button>
-                  <div class="agy-footer-model-wrap flex items-center min-w-0">
-                    <button type="button" id="main-model-trigger" class="agy-model-selector-btn" data-testid="model-selector-trigger" data-context-window="512K" aria-label="Select model, current: Gemini 4 Neon (XHigh)">
-                      <span class="agy-model-label-txt"><span id="main-model-name">Gemini 4 Neon</span> <span id="main-model-effort" class="agy-model-effort">(XHigh)</span></span>
-                      ${ICONS.chevronDown}
-                    </button>
+        <div class="agy-sb-proj-head" data-open="true">
+          <span class="agy-sb-proj-left">${ICONS.folder}<span>acme-web</span></span>
+          <span class="agy-sb-conv-age">+</span>
+        </div>
+        <button type="button" class="agy-sb-conv-row" data-selected="true" data-sidebar-row-id="11111111-2222-4333-8444-555555555555">
+          <span class="agy-sb-conv-title">Refactor Auth Token Cache...</span>
+          <span class="agy-sb-conv-age">now</span>
+        </button>
+
+        <div class="agy-sb-proj-head">
+          <span class="agy-sb-proj-left">${ICONS.folder}<span>api-gateway</span></span>
+        </div>
+        <button type="button" class="agy-sb-conv-row" data-sidebar-row-id="22222222-3333-4444-8555-666666666666">
+          <span class="agy-sb-conv-title">Add Circuit Breaker Retry...</span>
+          <span class="agy-sb-conv-age">1d</span>
+        </button>
+
+        <div class="agy-sb-proj-head"><span class="agy-sb-proj-left">${ICONS.folder}<span>core-sdk</span></span></div>
+        <div class="agy-sb-proj-head"><span class="agy-sb-proj-left">${ICONS.folder}<span>design-system</span></span></div>
+        <div class="agy-sb-proj-head"><span class="agy-sb-proj-left">${ICONS.folder}<span>cli-toolkit</span></span></div>
+        <div class="agy-sb-proj-head"><span class="agy-sb-proj-left">${ICONS.folder}<span>docs-site</span></span></div>
+
+        <div class="agy-sb-sep"></div>
+        <div class="agy-sb-sec-head">
+          <span>Conversations</span>
+          <span class="agy-sb-sec-icons">${ICONS.plusSm}</span>
+        </div>
+        <button type="button" class="agy-sb-conv-row" data-flat="true">
+          <span class="agy-sb-conv-title">Fix WebSocket Reconnect Backoff</span>
+          <span class="agy-sb-conv-age">2h</span>
+        </button>
+        <button type="button" class="agy-sb-conv-row" data-flat="true">
+          <span class="agy-sb-conv-title">Configure E2E Test Matrix</span>
+          <span class="agy-sb-conv-age">5d</span>
+        </button>
+      </div>
+
+      <div class="agy-sb-footer">
+        <button type="button" class="agy-sb-item">
+          ${ICONS.settings}<span>Settings</span>
+        </button>
+      </div>
+    </aside>
+
+    <main id="host-sheet" class="host-stage agy-sheet" data-sheet-inset="true">
+      <!-- Primary Conversation Pane -->
+      <section id="main-pane" class="host-pane" data-main-content-body="true" data-pane-id="pane-main">
+        <div id="host-overview-float" class="agy-overview-float" hidden>
+          <div class="agy-ov-head">Overview</div>
+          <button type="button" class="agy-ov-row"><span>Review</span><span class="agy-sb-conv-age">3 files</span></button>
+          <button type="button" class="agy-ov-row"><span>Files</span><span class="agy-sb-conv-age">31</span></button>
+          <button type="button" class="agy-ov-row"><span>Subagents</span><span class="agy-sb-conv-age">2</span></button>
+        </div>
+
+        <div data-testid="conversation-view" id="main-conv-view" data-cascade-id="11111111-2222-4333-8444-555555555555" style="display:flex;flex-direction:column;height:100%;min-height:0">
+          <div class="agy-transcript-wrap">
+            <div class="agy-transcript">
+              <div class="agy-conv-col">
+                <div class="agy-user-step" data-testid="user-message">
+                  <div class="agy-msg-user" id="main-user-msg">Refactor the auth token cache layer and verify rate-limiter retry behavior across gateway routes.</div>
+                </div>
+
+                <div class="agy-thought-disclosure" id="main-thought-block" data-expanded="false">
+                  <button type="button" class="agy-thought-toggle" id="main-thought-toggle" aria-expanded="false">
+                    <span class="agy-thought-chev">${ICONS.chevronRight}</span>
+                    <span>Thought for 4s</span>
+                  </button>
+                  <div class="agy-thought-body" id="main-thought-body" hidden>
+                    Checked token refresh stampede guard, Redis TTL eviction paths, and downstream retry headers across 18 gateway modules.
                   </div>
                 </div>
-                <div class="agy-footer-right shrink-0 flex items-center">
-                  <button type="button" class="agy-mic-btn" aria-label="Voice input" data-host-tip="Voice input">${ICONS.mic}</button>
-                  <button type="button" class="agy-send-btn" aria-label="Send message" data-host-tip="Send message|Enter">${ICONS.sendUp}</button>
+
+                <div class="agy-prose" data-markdown-root="">
+                  <p id="main-agent-msg">Token refresh coalescing and sliding-window rate limits are updated across the gateway pipeline:</p>
+                  <ol>
+                    <li>
+                      <strong>Single-flight token refresh &amp; cache TTL:</strong>
+                      <ul>
+                        <li><span class="agy-code-inline">refreshAccessToken()</span> deduplicates concurrent cache misses in ${buildFileChip('token-cache.ts')}, falling back cleanly when ${buildFileChip('redis-store.ts')} reports a transient timeout.</li>
+                        <li>Stale-while-revalidate grace window stays capped at <span class="agy-code-inline">30s</span> with jittered <span class="agy-code-inline">5m</span> TTLs in ${buildFileChip('auth-middleware.ts')}.</li>
+                      </ul>
+                    </li>
+                  </ol>
+                </div>
+
+                <div class="agy-step-stream" id="main-step-stream" data-expanded="true">
+                  <button type="button" class="agy-step-stream-head" id="main-step-stream-toggle" aria-expanded="true">
+                    <span>Refactoring auth token cache &amp; rate-limit headers</span>
+                    <span class="agy-step-stream-dur">14s</span>
+                    <span class="agy-step-stream-chev">${ICONS.chevronDown}</span>
+                  </button>
+                  <div class="agy-step-stream-body" id="main-step-stream-body">
+                    <div class="agy-tool-step-row"><span>Analyzed</span>${buildFileChip('token-cache.ts')}<span class="agy-tool-step-target">#L1-148</span></div>
+                    <div class="agy-tool-step-row"><span>Analyzed</span>${buildFileChip('auth-middleware.ts')}<span class="agy-tool-step-target">#L32-116</span></div>
+                    <div class="agy-tool-step-row"><span>Ran</span><span class="agy-tool-step-target">Verify single-flight stampede &amp; TTL eviction ›</span></div>
+                    <div class="agy-tool-step-row"><span>Edited</span>${buildFileChip('token-cache.ts')}<span class="agy-diff-add">+42</span><span class="agy-diff-del">-8</span></div>
+                    <div class="agy-tool-step-row"><span>Edited</span>${buildFileChip('auth-middleware.ts')}<span class="agy-diff-add">+26</span><span class="agy-diff-del">-11</span></div>
+                    <div class="agy-tool-step-row"><span>Edited</span>${buildFileChip('auth-cache.test.ts')}<span class="agy-diff-add">+16</span><span class="agy-diff-del">-0</span></div>
+                  </div>
+                </div>
+
+                <div class="agy-worker-card-group">
+                  <div role="button" tabindex="0" id="main-worker-card" data-testid="coordinator-worker-card" class="agy-worker-card">
+                    <div class="agy-worker-card-head">
+                      <span class="agy-worker-status" id="main-worker-status">${ICONS.checkCircle}</span>
+                      <span class="agy-worker-title" data-testid="coordinator-card-title">Gateway Architecture Verifier</span>
+                      <button type="button" class="agy-subagent-expand-btn" id="main-subagent-tree-toggle" data-testid="subagent-expand" aria-expanded="true" aria-label="Collapse subagents" title="Collapse subagents">
+                        <span class="agy-sub-exp-count">(4 subagents)</span>
+                        <span class="agy-sub-exp-icon">${ICONS.chevronDown}</span>
+                      </button>
+                    </div>
+                    <div class="agy-worker-card-sub" id="main-worker-sub">Checked 18 modules across src/auth/ and src/gateway/ · Completed</div>
+                  </div>
+
+                  <div class="agy-subagent-tree" id="main-subagent-tree">
+                    <div class="agy-subagent-node" data-testid="subagent-node" data-cascade-id="55555555-6666-4777-8888-999999999999">
+                      <span class="agy-subagent-node-left">
+                        <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                        <span class="agy-subagent-node-label">OpenAPI Contract Validator</span>
+                      </span>
+                    </div>
+                    <div class="agy-subagent-node" data-testid="subagent-node" data-cascade-id="77777777-8888-4999-8aaa-bbbbbbbbbbbb">
+                      <span class="agy-subagent-node-left">
+                        <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                        <span class="agy-subagent-node-label">Rate-Limit &amp; Header Auditor</span>
+                      </span>
+                    </div>
+                    <div class="agy-subagent-node" data-testid="subagent-node" data-cascade-id="bbbbbbbb-cccc-4ddd-8eee-ffffffffffff">
+                      <span class="agy-subagent-node-left">
+                        <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                        <span class="agy-subagent-node-label">Cache Stampede Stress Analyzer</span>
+                      </span>
+                    </div>
+                    <div class="agy-subagent-node" id="main-subagent-callout" data-testid="subagent-node" data-cascade-id="33333333-4444-4555-8666-777777777777">
+                      <span class="agy-subagent-node-left">
+                        <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                        <span class="agy-subagent-node-label">Gateway Architecture Verifier</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="main-diff-card" class="agy-diff-card" data-testid="changed-files-card" data-expanded="false">
+                  <div id="main-diff-toggle" class="agy-diff-head" data-testid="changed-files-card-header">
+                    <span class="agy-diff-left">
+                      <span>3 files changed</span>
+                      <span class="agy-diff-add">+84</span>
+                      <span class="agy-diff-del">-19</span>
+                      <span class="agy-diff-chev">${ICONS.chevronRight}</span>
+                    </span>
+                    <button type="button" class="agy-review-btn" data-testid="changed-files-card-review">
+                      ${ICONS.reviewDoc}<span>Review</span>
+                    </button>
+                  </div>
+                  <div id="main-diff-drawer" class="agy-diff-drawer" hidden>
+                    <div>src/auth/token-cache.ts · <span class="agy-diff-add">+42</span> <span class="agy-diff-del">-8</span></div>
+                    <div>src/auth/auth-middleware.ts · <span class="agy-diff-add">+26</span> <span class="agy-diff-del">-11</span></div>
+                    <div>test/auth-cache.test.ts · <span class="agy-diff-add">+16</span> <span class="agy-diff-del">-0</span></div>
+                  </div>
+                </div>
+
+                <div class="agy-turn-toolbar" data-testid="cascade-system-message-toolbar">
+                  <button type="button" class="agy-turn-act" aria-label="Copy" data-host-tip="Copy">${ICONS.copyIcon}</button>
+                  <button type="button" class="agy-turn-act" aria-label="Good response" data-host-tip="Good Response">${ICONS.thumbUp}</button>
+                  <button type="button" class="agy-turn-act" aria-label="Bad response" data-host-tip="Bad Response">${ICONS.thumbDown}</button>
+                  <span class="agy-turn-time">2m ago</span>
                 </div>
               </div>
             </div>
+            <div class="agy-transcript-fade" aria-hidden="true"></div>
           </div>
-        </div>
-      </div>
-    </section>
 
-    <!-- 2. /btw Side-Question Auxiliary Pane -->
-    <aside id="btw-pane" class="host-aux-pane" data-pane-id="pane-btw" data-aux-pane-open="true" data-side-panel-open="true" data-pane-unfocused="" hidden>
-      <div class="agy-aux-header">
-        <span class="agy-aux-title-group">
-          <span>Side Question</span>
-          <span class="agy-aux-pill">/btw</span>
-        </span>
-        <button type="button" class="agy-header-icon-btn" data-action="close-btw" aria-label="Close Side Question">${ICONS.close}</button>
-      </div>
-      <div data-testid="side-question-tab-content" data-quotable-fallback-cascade-id="11111111-2222-4333-8444-555555555555" style="display:flex;flex-direction:column;flex:1;min-height:0">
-        <div id="btw-conv-marker" data-testid="side-question-tab-conversation" data-cascade-id="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" class="agy-transcript">
-          <div class="agy-msg-user">Does /btw inherit the main chat's subagents or tool schemas?</div>
-          <div class="agy-msg-agent">No — /btw runs in an isolated trajectory with its own 1M context window and never borrows parent subagents.</div>
-        </div>
-        <div data-testid="side-question-tab-composer" data-side-panel-composer="" class="agy-composer-wrap">
-          <div data-testid="agent-input-box">
-            <div class="agy-composer-frame">
+          <div data-testid="agent-input-box" class="agy-composer-wrap">
+            <div class="agy-composer-frame surface-composer">
               <div class="surface-composer-card">
-                <div class="agy-composer-editor" contenteditable="true" spellcheck="false" data-placeholder="Ask a quick side question…"></div>
-                <div class="agy-composer-footer flex w-full items-center justify-between">
+                <div id="main-composer-editor" class="agy-composer-editor" contenteditable="true" spellcheck="false" data-placeholder="Ask anything, @ to mention, / for actions"></div>
+                <div class="agy-composer-footer @container/input-footer flex w-full items-center justify-between" data-testid="input-box-bottom-toolbar">
                   <div class="agy-footer-left-outer flex min-w-0 flex-1 items-center">
-                    <button type="button" class="agy-plus-btn" aria-label="Add attachment">${ICONS.plusAttach}</button>
+                    <button type="button" class="agy-plus-btn" aria-label="Add context" data-host-tip="Add Context">${ICONS.plusAttach}</button>
                     <div class="agy-footer-model-wrap flex items-center min-w-0">
-                      <button type="button" class="agy-model-selector-btn" data-testid="model-selector-trigger" data-context-window="1M" aria-label="Select model, current: Gemini 4 Neon (High)">
-                        <span class="agy-model-label-txt">Gemini 4 Neon <span class="agy-model-effort">(High)</span></span>
+                      <button type="button" id="main-model-trigger" class="agy-model-selector-btn" data-testid="model-selector-trigger" data-model-label="Gemini 4 Neon Extra" data-context-window="512K" aria-label="Select model, current: Gemini 4 Neon Extra" data-host-tip="Select Model|Ctrl+M">
+                        <span class="agy-model-label-txt"><span id="main-model-name">Gemini 4 Neon</span><span id="main-model-effort" class="agy-model-effort"> Extra</span></span>
+                        <span id="main-model-low-quota" class="agy-model-quota-warn" title="Your quota for this model is running low." hidden>${ICONS.speedLow}</span>
                         ${ICONS.chevronDown}
                       </button>
                     </div>
                   </div>
                   <div class="agy-footer-right shrink-0 flex items-center">
-                    <button type="button" class="agy-mic-btn" aria-label="Voice input">${ICONS.mic}</button>
-                    <button type="button" class="agy-send-btn" aria-label="Send side question">${ICONS.sendUp}</button>
+                    <button type="button" id="main-perm-trigger" class="agy-perm-btn" data-testid="autonomous-mode-inline" aria-expanded="false" data-host-tip="Execution Policy">
+                      ${ICONS.turboGear}<span id="main-perm-label">Turbo</span>${ICONS.chevronDown}
+                    </button>
+                    <button type="button" class="agy-mic-btn" aria-label="Voice input" data-host-tip="Voice input">${ICONS.mic}</button>
+                    <button type="button" id="main-send-btn" class="agy-send-btn" data-has-text="false" aria-label="Record audio or send" data-host-tip="Record Audio">
+                      <span class="agy-send-wave">${ICONS.voiceWave}</span>
+                      <span class="agy-send-arrow">${ICONS.sendRight}</span>
+                    </button>
+                    <button type="button" id="main-stop-btn" class="agy-stop-btn" data-testid="input-cancel-button" aria-label="Stop generation" data-host-tip="Stop Generation" hidden>
+                      ${ICONS.stopRedSquare}
+                    </button>
                   </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </aside>
 
-    <!-- 3. Subagent Dialog Auxiliary Pane (no model-selector-trigger; uses native Jfd robot script badge) -->
-    <aside id="subagent-pane" class="host-aux-pane" data-pane-id="pane-subagent" data-aux-pane-open="true" data-side-panel-open="true" data-pane-unfocused="" hidden>
-      <div class="agy-aux-header">
-        <span class="agy-aux-title-group">
-          ${ICONS.robot}
-          <span>Codebase Architecture Verifier</span>
-          <span class="agy-aux-pill">Subagent</span>
-        </span>
-        <button type="button" class="agy-header-icon-btn" data-action="close-subagent" aria-label="Close Subagent">${ICONS.close}</button>
-      </div>
-      <div style="display:flex;flex-direction:column;flex:1;min-height:0">
-        <div id="subagent-conv-marker" data-testid="subagent-tab-conversation" data-cascade-id="33333333-4444-4555-8666-777777777777" class="agy-transcript">
-          <div class="agy-msg-user">Verify core / main / renderer acyclic dependency boundaries.</div>
-          <div class="agy-msg-agent">Checked 31 modules across src/ and scripts/: zero circular imports, zero external runtime dependencies.</div>
+          <section id="host-bottom-terminal" class="agy-bottom-terminal" data-testid="bottom-terminal-panel" hidden>
+            <div class="agy-term-head">
+              <span>TERMINAL · bash · acme-web (main)</span>
+              <span>node v24.22.0</span>
+            </div>
+            <div class="agy-term-body">
+              <div>$ npm test &amp;&amp; npm run typecheck</div>
+              <div style="color:var(--diff-add)">✔ 94/94 tests passing · 0 type errors</div>
+            </div>
+          </section>
         </div>
-        <div class="agy-composer-wrap">
-          <div data-testid="agent-input-box">
-            <div class="agy-composer-frame">
-              <div class="surface-composer-card">
-                <div class="agy-composer-editor" contenteditable="true" spellcheck="false" data-placeholder="Send follow-up message to subagent…"></div>
-                <div class="agy-composer-footer flex w-full items-center justify-between">
-                  <div class="agy-footer-left-outer flex min-w-0 flex-1 items-center">
-                    <button type="button" class="agy-plus-btn" aria-label="Add attachment">${ICONS.plusAttach}</button>
-                    <div class="agy-footer-left-inner flex flex-1 items-center min-w-0">
-                      <div class="agy-subagent-script-badge" title="Subagent">
-                        ${ICONS.robot}
-                        <span>research</span>
+      </section>
+
+      <!-- SidePanelV2 Overview / New-Tab Home Panel -->
+      <aside id="overview-pane" class="host-aux-pane" data-side-panel-body="true" data-pane-id="pane-overview" data-side-panel-focus-scope="true" data-aux-pane-open="true" data-side-panel-open="true" hidden>
+        <div class="agy-ov-pane-body" data-testid="side-panel-new-tab-view">
+          <div class="agy-ov-inner">
+            <div class="agy-ov-top-search">
+              <div class="agy-ov-omnibox-wrap">
+                <span class="agy-ov-omnibox-icon">${ICONS.search}</span>
+                <input type="text" id="ov-search-input" class="agy-ov-omnibox" data-testid="new-tab-search-input" placeholder="Search or enter a URL" aria-label="Search for content to open"/>
+              </div>
+            </div>
+
+            <div class="agy-ov-scroll" id="ov-scroll-list">
+              <div class="agy-ov-actions-list">
+                <button type="button" class="agy-ov-card-btn" data-ov-action="review" data-testid="new-tab-card-review">
+                  <span class="agy-ov-card-ico">${ICONS.reviewDiff}</span><span class="agy-ov-card-lbl">Review</span>
+                </button>
+                <button type="button" class="agy-ov-card-btn" data-ov-action="file" data-testid="new-tab-card-file">
+                  <span class="agy-ov-card-ico">${ICONS.openFile}</span><span class="agy-ov-card-lbl">Open File</span>
+                </button>
+                <button type="button" class="agy-ov-card-btn" data-ov-action="terminal" data-testid="new-tab-card-terminal">
+                  <span class="agy-ov-card-ico">${ICONS.terminal}</span><span class="agy-ov-card-lbl">Terminal</span>
+                </button>
+                <button type="button" class="agy-ov-card-btn" data-ov-action="browser" data-testid="new-tab-card-browser">
+                  <span class="agy-ov-card-ico">${ICONS.globe}</span><span class="agy-ov-card-lbl">Browser</span>
+                </button>
+                <button type="button" class="agy-ov-card-btn" data-ov-action="btw" data-testid="new-tab-card-side-question">
+                  <span class="agy-ov-card-ico">${ICONS.chatAddOn}</span><span class="agy-ov-card-lbl">Side Question</span>
+                </button>
+                <button type="button" class="agy-ov-card-btn" data-ov-action="plugins" data-testid="new-tab-card-plugins">
+                  <span class="agy-ov-card-ico">${ICONS.plugins}</span><span class="agy-ov-card-lbl">Plugins</span><span class="agy-ov-card-chev">${ICONS.chevronRight}</span>
+                </button>
+              </div>
+
+              <div class="agy-ov-sec">
+                <div class="agy-ov-sec-title"><span>Subagents</span><span class="agy-ov-cnt">4</span></div>
+                <div class="agy-subagent-node" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="55555555-6666-4777-8888-999999999999">
+                  <span class="agy-subagent-node-left">
+                    <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                    <span class="agy-subagent-node-label">OpenAPI Contract Validator</span>
+                  </span>
+                </div>
+                <div class="agy-subagent-node" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="77777777-8888-4999-8aaa-bbbbbbbbbbbb">
+                  <span class="agy-subagent-node-left">
+                    <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                    <span class="agy-subagent-node-label">Rate-Limit &amp; Header Auditor</span>
+                  </span>
+                </div>
+                <div class="agy-subagent-node" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="bbbbbbbb-cccc-4ddd-8eee-ffffffffffff">
+                  <span class="agy-subagent-node-left">
+                    <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                    <span class="agy-subagent-node-label">Cache Stampede Stress Analyzer</span>
+                  </span>
+                </div>
+                <div class="agy-subagent-node" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="33333333-4444-4555-8666-777777777777">
+                  <span class="agy-subagent-node-left">
+                    <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                    <span class="agy-subagent-node-label">Gateway Architecture Verifier</span>
+                  </span>
+                </div>
+              </div>
+
+              <div class="agy-ov-sec">
+                <div class="agy-ov-sec-title"><span>Side Questions</span><span class="agy-ov-cnt">2</span></div>
+                <button type="button" class="agy-ov-item-row" data-ov-btw-title="Sliding-window TTL vs token bucket">
+                  <span class="agy-ov-card-ico">${ICONS.chatAddOn}</span>
+                  <span class="agy-ov-item-txt">Sliding-window TTL vs token bucket</span>
+                </button>
+                <button type="button" class="agy-ov-item-row" data-ov-btw-title="Redis cluster failover semantics">
+                  <span class="agy-ov-card-ico">${ICONS.chatAddOn}</span>
+                  <span class="agy-ov-item-txt">Redis cluster failover semantics</span>
+                </button>
+              </div>
+
+              <div class="agy-ov-sec">
+                <div class="agy-ov-sec-title"><span>Background Tasks</span><span class="agy-ov-cnt">2</span></div>
+                <button type="button" class="agy-ov-item-row" data-ov-action="terminal">
+                  <span class="agy-ov-card-ico">${ICONS.terminal}</span>
+                  <span class="agy-ov-item-txt">Run gateway integration test suite</span>
+                </button>
+                <button type="button" class="agy-ov-item-row" data-ov-action="terminal">
+                  <span class="agy-ov-card-ico">${ICONS.terminal}</span>
+                  <span class="agy-ov-item-txt">Typecheck auth &amp; rate-limit packages</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- /btw Side-Question Auxiliary Side Panel -->
+      <aside id="btw-pane" class="host-aux-pane" data-side-panel-body="true" data-pane-id="pane-btw" data-side-panel-focus-scope="true" data-aux-pane-open="true" data-side-panel-open="true" data-pane-unfocused="" hidden>
+        <div class="agy-sp-body-wrap" id="btw-body-wrap">
+          <div class="agy-sp-subheader" aria-label="Side Question header">
+            <span data-testid="side-question-tab-header-title" class="agy-sp-header-title" title="Side Question: Sliding-window TTL vs token bucket">
+              <span data-testid="side-question-tab-header-prefix" class="agy-sp-header-prefix">Side Question: </span>
+              <span data-testid="side-question-tab-header-name">Sliding-window TTL vs token bucket</span>
+            </span>
+            <div class="agy-sp-header-actions">
+              <button type="button" class="agy-sp-action-icon" data-testid="side-question-tab-promote" aria-label="Continue as a new conversation" data-host-tip="Continue as a New Conversation">${ICONS.promoteChat}</button>
+              <button type="button" class="agy-sp-action-icon" data-action="close-btw" aria-label="Delete side question" data-host-tip="Delete Side Question">${ICONS.trash}</button>
+            </div>
+          </div>
+
+          <div data-testid="side-question-tab-content" data-quotable-fallback-cascade-id="11111111-2222-4333-8444-555555555555" class="agy-sp-content">
+            <div id="btw-conv-marker" data-testid="side-question-tab-conversation" data-cascade-id="aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" class="agy-transcript-wrap">
+              <div class="agy-transcript" id="btw-transcript-filled">
+                <div class="agy-conv-col">
+                  <button type="button" data-testid="side-question-origin" class="agy-side-question-origin" title="Started from “Refactor the auth token cache layer…”">
+                    ${ICONS.forkLeft}
+                    <span>Started from</span>
+                    <span class="agy-origin-quote">“Refactor the auth token cache layer…”</span>
+                    <span class="agy-origin-show">Show</span>
+                  </button>
+                  <div class="agy-user-step">
+                    <div class="agy-msg-user">Why use a sliding-window counter here instead of a fixed 1-minute bucket?</div>
+                  </div>
+                  <div class="agy-prose">
+                    <p><strong>Boundary burst prevention:</strong></p>
+                    <ul>
+                      <li><strong>Smooth edge limits:</strong> Fixed buckets allow <span class="agy-code-inline">2x</span> bursts at minute boundaries, whereas ${buildFileChip('rate-limiter.ts')} weights the prior window.</li>
+                      <li><strong>Isolated side trajectory:</strong> <span class="agy-code-inline">/btw</span> runs in its own <span class="agy-code-inline">1M</span> context window without interrupting the main refactor.</li>
+                    </ul>
+                  </div>
+                  <div class="agy-turn-toolbar">
+                    <button type="button" class="agy-turn-act" aria-label="Copy">${ICONS.copyIcon}</button>
+                    <button type="button" class="agy-turn-act" aria-label="Good response">${ICONS.thumbUp}</button>
+                    <button type="button" class="agy-turn-act" aria-label="Bad response">${ICONS.thumbDown}</button>
+                    <span class="agy-turn-time">2h ago</span>
+                  </div>
+                </div>
+              </div>
+              <div data-testid="side-question-tab-empty" id="btw-transcript-empty" class="agy-sp-empty-state" hidden>
+                <span>Ask a side question without interrupting the main conversation</span>
+              </div>
+              <div class="agy-transcript-fade" aria-hidden="true"></div>
+            </div>
+
+            <div data-testid="side-question-tab-composer" data-side-panel-composer="" class="agy-composer-wrap">
+              <div data-testid="agent-input-box">
+                <div class="agy-composer-frame surface-composer">
+                  <div class="surface-composer-card">
+                    <div class="agy-composer-editor" contenteditable="true" spellcheck="false" data-placeholder="Ask anything, @ to mention, / for actions"></div>
+                    <div class="agy-composer-footer @container/input-footer flex w-full items-center justify-between">
+                      <div class="agy-footer-left-outer flex min-w-0 flex-1 items-center">
+                        <button type="button" class="agy-plus-btn" aria-label="Add context">${ICONS.plusAttach}</button>
+                        <div class="agy-footer-model-wrap flex items-center min-w-0">
+                          <button type="button" class="agy-model-selector-btn" data-testid="model-selector-trigger" data-model-label="Gemini 4 Neon High" data-context-window="1M" aria-label="Select model, current: Gemini 4 Neon High">
+                            <span class="agy-model-label-txt">Gemini 4 Neon<span class="agy-model-effort"> High</span></span>
+                            ${ICONS.chevronDown}
+                          </button>
+                        </div>
+                      </div>
+                      <div class="agy-footer-right shrink-0 flex items-center">
+                        <button type="button" class="agy-mic-btn" aria-label="Voice input">${ICONS.mic}</button>
+                        <button type="button" class="agy-send-btn" data-has-text="false" aria-label="Record audio or send">
+                          <span class="agy-send-wave">${ICONS.voiceWave}</span>
+                          <span class="agy-send-arrow">${ICONS.sendRight}</span>
+                        </button>
                       </div>
                     </div>
                   </div>
-                  <div class="agy-footer-right shrink-0 flex items-center">
-                    <button type="button" class="agy-mic-btn" aria-label="Voice input">${ICONS.mic}</button>
-                    <button type="button" class="agy-send-btn" aria-label="Message subagent">${ICONS.sendUp}</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Subagent Auxiliary Side Panel -->
+      <aside id="subagent-pane" class="host-aux-pane" data-side-panel-body="true" data-pane-id="pane-subagent" data-side-panel-focus-scope="true" data-aux-pane-open="true" data-side-panel-open="true" data-pane-unfocused="" hidden>
+        <div class="agy-sp-body-wrap" id="subagent-body-wrap">
+          <div class="agy-sp-subheader" aria-label="Subagent header">
+            <span data-testid="subagent-tab-header-title" class="agy-sp-header-title" title="Gateway Architecture Verifier">Gateway Architecture Verifier</span>
+            <div class="agy-sp-header-actions">
+              <button type="button" class="agy-sp-action-icon" id="subagent-sidebar-toggle" aria-pressed="false" aria-label="Toggle Subagent Sidebar" data-host-tip="Toggle Subagent List">${ICONS.tocList}</button>
+            </div>
+          </div>
+
+          <div class="agy-subagent-split">
+            <div data-testid="subagent-tab-sidebar" id="subagent-inner-sidebar" class="agy-subagent-sidebar" hidden>
+              <div class="agy-subagent-group-lbl">Completed</div>
+              <div class="agy-subagent-node" data-selected="true" data-testid="subagent-node" data-cascade-id="33333333-4444-4555-8666-777777777777">
+                <span class="agy-subagent-node-left">
+                  <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                  <span class="agy-subagent-node-label">Gateway Architecture Verifier</span>
+                </span>
+              </div>
+              <div class="agy-subagent-node" data-testid="subagent-node" data-cascade-id="77777777-8888-4999-8aaa-bbbbbbbbbbbb">
+                <span class="agy-subagent-node-left">
+                  <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
+                  <span class="agy-subagent-node-label">Rate-Limit &amp; Header Auditor</span>
+                </span>
+              </div>
+            </div>
+
+            <div data-media-drop-scope="subpane" class="agy-sp-content">
+              <div id="subagent-conv-marker" data-testid="subagent-tab-conversation" data-cascade-id="33333333-4444-4555-8666-777777777777" class="agy-transcript-wrap">
+                <div class="agy-transcript">
+                  <div class="agy-conv-col">
+                    <div class="agy-user-step">
+                      <div class="agy-msg-user">Verify acyclic module imports between src/auth/ and src/gateway/ middleware.</div>
+                    </div>
+                    <div class="agy-prose">
+                      <p>Checked 18 modules across <span class="agy-code-inline">src/auth/</span> and <span class="agy-code-inline">src/gateway/</span>: zero circular imports, strict timeout propagation, and idempotent retry keys verified in ${buildFileChip('token-cache.ts')}.</p>
+                    </div>
+                    <div class="agy-turn-toolbar">
+                      <button type="button" class="agy-turn-act" aria-label="Copy">${ICONS.copyIcon}</button>
+                      <span class="agy-turn-time">1m ago</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="agy-transcript-fade" aria-hidden="true"></div>
+              </div>
+              <div data-testid="subagent-tab-composer" data-side-panel-composer="" class="agy-composer-wrap">
+                <div data-testid="agent-input-box">
+                  <div class="agy-composer-frame surface-composer">
+                    <div class="surface-composer-card">
+                      <div class="agy-composer-editor" contenteditable="true" spellcheck="false" data-placeholder="Send follow-up message to subagent…"></div>
+                      <div class="agy-composer-footer @container/input-footer flex w-full items-center justify-between">
+                        <div class="agy-footer-left-outer flex min-w-0 flex-1 items-center">
+                          <button type="button" class="agy-plus-btn" aria-label="Add context">${ICONS.plusAttach}</button>
+                          <div class="agy-footer-left-inner flex flex-1 items-center min-w-0">
+                            <div class="agy-subagent-script-badge" title="Subagent">
+                              ${ICONS.robot}
+                              <span>research</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div class="agy-footer-right shrink-0 flex items-center">
+                          <button type="button" class="agy-mic-btn" aria-label="Voice input">${ICONS.mic}</button>
+                          <button type="button" class="agy-send-btn" data-has-text="false" aria-label="Message subagent">
+                            <span class="agy-send-wave">${ICONS.voiceWave}</span>
+                            <span class="agy-send-arrow">${ICONS.sendRight}</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Interactive Model & Permissions Menus -->
+  <div id="agy-model-menu" class="agy-model-menu" role="menu" hidden>
+    <div class="agy-model-menu-sec">Agent Mode</div>
+    <button type="button" class="agy-model-menu-item" data-model-pick="Orchestrator" data-effort-pick="Gemini 4 Neon Extra">
+      <span>Orchestrator</span>
+      <span class="agy-model-menu-sub">Plan + Exec</span>
+    </button>
+    <div class="agy-model-menu-sep"></div>
+    <div class="agy-model-menu-sec">Models &amp; Thinking Effort</div>
+    <div class="agy-model-menu-family">
+      <button type="button" class="agy-model-menu-item" data-active="true" data-model-pick="Gemini 4 Neon" data-effort-pick="Extra">
+        <span>Gemini 4 Neon</span>
+        <span class="agy-model-menu-sub">512K · 1M</span>
+      </button>
+      <div class="agy-effort-seg" id="agy-effort-seg">
+        <button type="button" data-effort-btn="Low">Low</button>
+        <button type="button" data-effort-btn="Medium">Medium</button>
+        <button type="button" data-effort-btn="High">High</button>
+        <button type="button" data-effort-btn="Extra" data-active="true">Extra</button>
       </div>
-    </aside>
-  </main>
+    </div>
+    <button type="button" class="agy-model-menu-item" data-model-pick="Gemini 4 Carbon" data-effort-pick="High">
+      <span>Gemini 4 Carbon</span>
+      <span class="agy-model-menu-sub">High</span>
+    </button>
+    <button type="button" class="agy-model-menu-item" data-model-pick="Claude Sonnet 4.6" data-effort-pick="High">
+      <span>Claude Sonnet 4.6</span>
+      <span class="agy-model-menu-sub">High</span>
+    </button>
+  </div>
+
+  <div id="agy-perm-menu" class="agy-perm-menu" role="menu" hidden>
+    <div class="agy-model-menu-sec">Execution Policy</div>
+    <button type="button" class="agy-model-menu-item" data-perm-pick="Turbo" data-active="true">
+      <span>Turbo</span>
+      <span class="agy-model-menu-sub">Auto-run commands</span>
+    </button>
+    <button type="button" class="agy-model-menu-item" data-perm-pick="Auto">
+      <span>Auto</span>
+      <span class="agy-model-menu-sub">Smart sandbox policy</span>
+    </button>
+    <button type="button" class="agy-model-menu-item" data-perm-pick="Default">
+      <span>Default</span>
+      <span class="agy-model-menu-sub">Ask on sensitive ops</span>
+    </button>
+  </div>
 
   <footer class="wb-toolbar">
     <div class="wb-brand">
@@ -280,6 +660,7 @@ function buildPreviewHtml() {
           <option value="compacted">Compacted (2× · Sparkline Markers)</option>
           <option value="post-compact">Post-Compact (≈ Est. Heuristic)</option>
           <option value="orchestrator">Orchestrator (Plan + Exec Dual Context)</option>
+          <option value="overview">Overview Side Panel (Subagents · Side Questions · Tasks)</option>
           <option value="btw">/btw Side Question Split</option>
           <option value="subagent">Subagent Dialog Split</option>
           <option value="all-panes">All 3 Composers (Main + /btw + Subagent)</option>
@@ -292,16 +673,17 @@ function buildPreviewHtml() {
           <option value="ultra">Google AI Ultra</option>
           <option value="pro">Google AI Pro (5h Warn)</option>
           <option value="plus">Google AI Plus</option>
-          <option value="team">Workspace Team</option>
-          <option value="free">Free (Low Quota Risk)</option>
+          <option value="team">Gemini Code Assist (Team)</option>
+          <option value="starter">Starter Quota (Baseline)</option>
         </select>
       </label>
       <label>Theme
         <select id="ctl-theme">
-          <option value="dark">Dark (Onyx)</option>
+          <option value="dark">Dark (Graphite #171717)</option>
+          <option value="dark-onyx">Dark (Onyx #070708)</option>
           <option value="dark-violet">Dark (Violet Accent)</option>
+          <option value="light-terracotta">Light (Sand · Terracotta)</option>
           <option value="light">Light (Clean)</option>
-          <option value="light-terracotta">Light (Terracotta)</option>
         </select>
       </label>
       <label>Font
@@ -324,12 +706,13 @@ function buildPreviewHtml() {
           <option value="linux" selected>Linux Host (⋮ · Overview · Side)</option>
           <option value="macos">macOS / Win (+ Open IDE)</option>
           <option value="full">All Actions (+ IDE &amp; Terminal)</option>
-          <option value="right">Right Fallback (No Left Nav)</option>
+          <option value="empty">Empty Home (No Pane Toolbar)</option>
+          <option value="left">Left Nav Fallback (No Right Bar)</option>
         </select>
       </label>
       <label>Main Width
-        <input id="ctl-width" type="range" min="200" max="860" value="640"/>
-        <span id="ctl-width-lbl" class="wb-width-val">640px</span>
+        <input id="ctl-width" type="range" min="220" max="960" value="960"/>
+        <span id="ctl-width-lbl" class="wb-width-val">Auto</span>
       </label>
     </div>
   </footer>
