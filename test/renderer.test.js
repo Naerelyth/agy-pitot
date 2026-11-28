@@ -5121,15 +5121,21 @@ test('tooltips: overflowing single-line tooltips auto-promote to wrapped multili
     assert.ok(cacheSlot);
     cacheSlot._rect = { left: 625, top: 470, right: 683, bottom: 486, width: 58, height: 16 };
 
-    // 1. Hovering Cache Window inside 296px Session popover auto-promotes to multiline (never clipped single-line capsule!)
+    // 1a. Cache Window uses concise single-line capsule (data-multiline="false") clamped inside Session popover
     bar.shadow.dispatchEvent({ type: 'pointerover', target: cacheSlot });
     await new Promise((r) => setTimeout(r, 210));
     const tip = bar.shadow.querySelector('.agt-tip');
     assert.equal(tip.getAttribute('data-open'), 'true');
+    assert.equal(tip.getAttribute('data-multiline'), 'false');
+    assert.equal(tip.textContent, '5m local cache window (est., not TTL)');
+
+    // 1b. Genuinely overflowing tooltip inside 296px Session popover still auto-promotes to multiline & clamps bounds
+    cacheSlot.setAttribute('data-tip', '5m local cache window since last call (est., not server TTL)');
+    bar.shadow.dispatchEvent({ type: 'pointerout', target: cacheSlot });
+    bar.shadow.dispatchEvent({ type: 'pointerover', target: cacheSlot });
+    assert.equal(tip.getAttribute('data-open'), 'true');
     assert.equal(tip.getAttribute('data-multiline'), 'true');
     assert.equal(tip.style.maxWidth, '268px');
-    assert.ok(tip.textContent.startsWith('5m local cache window'));
-    assert.ok(tip.textContent.endsWith('(est., not server TTL)'));
     const tipLeft = parseInt(tip.style.left, 10);
     assert.ok(tipLeft >= 408 && tipLeft + 268 <= 688, `expected tooltip clamped inside Session card, got left=${tipLeft}`);
 
@@ -5265,5 +5271,141 @@ test('topbar: trigger tooltip locks to native 28px titlebar button slot, stays s
     assert.match(styles.TOPBAR_CSS, /\.agt-tb-tip\[data-native-tb="true"\]\s*\{[^}]*padding:\s*4px\s+8px;[^}]*line-height:\s*1\.4;/s);
   } finally {
     bar.dispose();
+  }
+});
+
+test('session & subagent 3-column token strip: consistent hover tooltips and em-dash empty sub-note placeholders', () => {
+  const { win, doc } = createFakeDom();
+  const comp = composerBar.createComposerBar({ doc, win });
+
+  try {
+    // 1. Session with Last hit + Thinking, but 0 surges / 0 cold starts / 0 cache writes -> Input renders "—" + uncached tooltip, Cache has tooltip
+    comp.updateSession({
+      totalTokens: 769900,
+      totalCost: { priced: true, costUsd: 0.71, hasUnpriced: false },
+      main: {
+        turns: 1,
+        steps: 8,
+        totalTokens: 769900,
+        cacheReadTokens: 591900,
+        inputTokens: 170300,
+        outputTokens: 7600,
+        thinkingOutputTokens: 3700,
+        cacheWriteTokens: 0,
+        cacheHitRate: 591900 / (591900 + 170300),
+        lastTurnCacheHitRate: 0.976,
+        cacheMissSurges: 0,
+        switchColdStarts: 0,
+        outputSpeedTps: 60,
+        latestSpeedTps: 51,
+        avgTtftMs: 6200,
+        p50TtftMs: 6000,
+        modelTimeMs: 109000,
+        toolTimeMs: 8000,
+        waterline: { usedTokens: 762200, contextLimit: 1000000, ratio: 0.7622, percent: 76, level: 'orange' },
+        primaryModel: { displayName: 'Gemini 4 Neon', displayNameWithEffort: 'Gemini 4 Neon (high)' },
+        cost: { priced: true, costUsd: 0.71 }
+      },
+      subagentSummary: {
+        runningCount: 0,
+        totalCount: 1,
+        hasRunning: false,
+        badgeText: '1',
+        subagentTokens: 120000,
+        subagentCostUsd: 0.08,
+        subagentHasUnpriced: false,
+        items: [
+          {
+            conversationId: 'sub-no-subnotes',
+            title: 'Zero Subnote Verifier',
+            status: 'Done',
+            modelDisplayName: 'Gemini 4 Flash',
+            modelDisplayNameWithEffort: 'Gemini 4 Flash (low)',
+            turns: 1,
+            steps: 3,
+            totalTokens: 120000,
+            currentContextTokens: 118000,
+            cacheReadTokens: 0,
+            inputTokens: 118000,
+            outputTokens: 2000,
+            thinkingOutputTokens: 0,
+            cacheWriteTokens: 0,
+            cacheHitRate: null,
+            lastTurnCacheHitRate: null,
+            cacheMissSurges: 0,
+            switchColdStarts: 0,
+            waterline: { usedTokens: 118000, contextLimit: 512000, ratio: 118000 / 512000, percent: 23, level: 'green' },
+            cost: { priced: true, costUsd: 0.08 }
+          }
+        ]
+      }
+    });
+
+    comp.openCard('session');
+    const pop = comp.shadow.querySelector('.agt-popover');
+    const cols = pop.querySelectorAll('.agt-tok-col');
+    assert.equal(cols.length, 3);
+
+    // All 3 token columns & all 3 bottom performance tiles carry non-empty single-line capsule data-tip attributes
+    assert.match(cols[0].getAttribute('data-tip'), /Cache hit: 77\.7% · Last: 97\.6%/);
+    assert.match(cols[1].getAttribute('data-tip'), /Uncached: 170\.3K \(22\.3%\) · No surges/);
+    assert.match(cols[2].getAttribute('data-tip'), /Thinking output: 3\.7K \(49%\)/);
+
+    const triCells = pop.querySelectorAll('.agt-tri-cell');
+    assert.equal(triCells.length, 3);
+    const tipEl = comp.shadow.querySelector('.agt-tip');
+    for (const metricEl of [...cols, ...triCells]) {
+      const tipText = metricEl.getAttribute('data-tip');
+      assert.ok(tipText && !tipText.includes('\n'));
+      uiKit.showAnchoredTooltip(tipEl, metricEl, tipText, win, {
+        maxEstWidth: 268,
+        containerEl: pop
+      });
+      assert.equal(tipEl.getAttribute('data-multiline'), 'false');
+    }
+    uiKit.hideTooltipEl(tipEl);
+
+    const subs = pop.querySelectorAll('.agt-tok-sub');
+    assert.equal(subs.length, 3);
+    assert.equal(subs[0].getAttribute('data-empty'), null);
+    assert.equal(subs[1].getAttribute('data-empty'), 'true');
+    assert.equal(subs[2].getAttribute('data-empty'), null);
+    const subTexts = Array.from(pop.innerHTML.matchAll(/<div class="agt-tok-sub[^>]*>([^<]*)<\/div>/g), (m) => m[1]);
+    assert.deepEqual(subTexts, ['Last 97.6%', '—', 'Thinking 3.7K']);
+
+    // 2. Subagent inline expansion with all 3 secondary metrics absent -> all 3 render "—" + single-line capsule data-tip
+    comp.openCard('subagents');
+    const subBtn = pop.querySelector('[data-subagent-id="sub-no-subnotes"]');
+    subBtn.dispatchEvent({ type: 'click', target: subBtn });
+
+    const subCols = pop.querySelectorAll('.agt-sub-details .agt-tok-col');
+    assert.equal(subCols.length, 3);
+    assert.equal(subCols[0].getAttribute('data-tip'), 'Cached: 0.0K · No cache hits');
+    assert.equal(subCols[1].getAttribute('data-tip'), 'Uncached: 118.0K (100.0%) · No surges');
+    assert.equal(subCols[2].getAttribute('data-tip'), 'Output: 2.0K · No thinking');
+    const subTriCells = pop.querySelectorAll('.agt-sub-details .agt-tri-cell');
+    for (const metricEl of [...subCols, ...subTriCells]) {
+      const tipText = metricEl.getAttribute('data-tip');
+      assert.ok(tipText && !tipText.includes('\n'));
+      uiKit.showAnchoredTooltip(tipEl, metricEl, tipText, win, {
+        maxEstWidth: 320,
+        containerEl: pop
+      });
+      assert.equal(tipEl.getAttribute('data-multiline'), 'false');
+    }
+    uiKit.hideTooltipEl(tipEl);
+
+    const subNotes = pop.querySelectorAll('.agt-sub-details .agt-tok-sub');
+    assert.equal(subNotes.length, 3);
+    for (const note of subNotes) {
+      assert.equal(note.getAttribute('data-empty'), 'true');
+    }
+    const subNoteTexts = Array.from(
+      pop.innerHTML.matchAll(/<div class="agt-tok-sub[^>]*>([^<]*)<\/div>/g),
+      (m) => m[1]
+    );
+    assert.deepEqual(subNoteTexts, ['—', '—', '—']);
+  } finally {
+    comp.dispose();
   }
 });

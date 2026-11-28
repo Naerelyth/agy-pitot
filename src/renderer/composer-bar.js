@@ -253,9 +253,10 @@
       const inPopover = Boolean(
         popoverEl && (popoverEl.contains?.(targetEl) || targetEl?.closest?.('.agt-popover') === popoverEl)
       );
+      const popMaxW = openCard === 'subagents' ? 320 : openCard === 'context' ? 280 : 268;
       uiKit.showAnchoredTooltip(tipEl, targetEl, tipText, win, {
         topThreshold: 48,
-        maxEstWidth: inPopover ? 268 : 360,
+        maxEstWidth: inPopover ? popMaxW : 360,
         containerEl: inPopover ? popoverEl : null
       });
       return true;

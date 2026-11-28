@@ -278,6 +278,10 @@
       color: var(--agt-text-muted);
       white-space: nowrap;
       min-width: 0;
+      transition: color 120ms ease;
+    }
+    .agt-tok-col[data-tip]:hover .agt-tok-lbl {
+      color: var(--agt-text-strong);
     }
     .agt-tok-val {
       max-width: 100%;
@@ -292,6 +296,10 @@
     }
     .agt-tok-sub {
       max-width: 100%;
+    }
+    .agt-tok-sub[data-empty="true"],
+    .agt-tri-sub[data-empty="true"] {
+      color: var(--agt-text-dim);
     }
     .agt-tok-sub,
     .agt-tri-sub {

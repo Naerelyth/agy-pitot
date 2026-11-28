@@ -85,7 +85,7 @@
       right = `${prefix}${styles.formatTokensOneDecimal(compaction.lastBeforeTokens)} → ${styles.formatTokensOneDecimal(compaction.lastAfterTokens)}`;
     }
     const saved =
-      compaction.lastSavedTokens > 0
+      compaction.count === 1 && compaction.lastSavedTokens > 0
         ? ` (-${styles.formatTokensCompact(compaction.lastSavedTokens)})`
         : '';
     const ringText = compaction.count > 9 ? '9+' : String(compaction.count);
@@ -120,11 +120,15 @@
       stats.cacheHitRate !== null &&
       stats.cacheHitRate !== undefined &&
       Number.isFinite(Number(stats.cacheHitRate));
+    const hasLastHit =
+      stats.lastTurnCacheHitRate !== null &&
+      stats.lastTurnCacheHitRate !== undefined &&
+      Number.isFinite(Number(stats.lastTurnCacheHitRate));
     const hitTipParts = [];
     if (hasHitRate) {
       hitTipParts.push(`Session hit: ${styles.formatPercent(stats.cacheHitRate, 1)}`);
     }
-    if (stats.lastTurnCacheHitRate !== null && stats.lastTurnCacheHitRate !== undefined) {
+    if (hasLastHit) {
       hitTipParts.push(`Last turn: ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}`);
     }
     const hitSpanHtml =
@@ -132,10 +136,20 @@
         ? `<span class="agt-ice agt-hit-val"${hitTipParts.length ? ` data-tip="${styles.escapeHtml(hitTipParts.join(' · '))}"` : ''}>Hit ${styles.formatPercent(stats.cacheHitRate, 1)}</span>`
         : '';
 
-    const cacheSub =
-      stats.lastTurnCacheHitRate !== null && stats.lastTurnCacheHitRate !== undefined
-        ? `Last ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}`
-        : '';
+    const cacheSub = hasLastHit ? `Last ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}` : '';
+    const cacheTip =
+      hasHitRate && hasLastHit
+        ? `Cache hit: ${styles.formatPercent(stats.cacheHitRate, 1)} · Last: ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}`
+        : hasHitRate
+          ? `Cache hit: ${styles.formatPercent(stats.cacheHitRate, 1)} (${styles.formatTokensOneDecimal(cacheTok)})`
+          : hasLastHit
+            ? `Last turn hit: ${styles.formatPercent(stats.lastTurnCacheHitRate, 1)}`
+            : `Cached: ${styles.formatTokensOneDecimal(cacheTok)} · No cache hits`;
+
+    const promptSum = cacheTok + inputTok;
+    const writeTok = stats.cacheWriteTokens || 0;
+    const inputShareSuffix =
+      promptSum > 0 ? ` (${styles.formatPercent(inputTok / promptSum, 1)})` : '';
     let inputSub = '';
     let inputTip = '';
     const surges = stats.cacheMissSurges || 0;
@@ -144,21 +158,32 @@
       inputSub = `${surges} ${surges === 1 ? 'surge' : 'surges'}`;
       inputTip =
         colds > 0
-          ? `Cache-miss surges (>=100K uncached): ${surges} · Switch cold starts: ${colds}`
-          : `Cache-miss surges (>=100K uncached): ${surges}`;
+          ? `Surges: ${surges} · Switch cold starts: ${colds}`
+          : `Cache-miss surges (>=100K): ${surges}`;
     } else if (colds > 0) {
       inputSub = `${colds} cold`;
       inputTip = `Role-switch cold starts: ${colds}`;
-    } else if ((stats.cacheWriteTokens || 0) > 0) {
-      inputSub = `Write ${styles.formatTokensCompact(stats.cacheWriteTokens)}`;
-      inputTip = `Cache write: ${styles.formatTokensOneDecimal(stats.cacheWriteTokens)}`;
+    } else if (writeTok > 0) {
+      inputSub = `Write ${styles.formatTokensCompact(writeTok)}`;
+      inputTip = `Uncached${inputShareSuffix} · Write: ${styles.formatTokensOneDecimal(writeTok)}`;
+    } else {
+      inputTip = `Uncached: ${styles.formatTokensOneDecimal(inputTok)}${inputShareSuffix} · No surges`;
     }
+
     const thinkTok = stats.thinkingOutputTokens || 0;
     const outputSub = thinkTok > 0 ? `Thinking ${styles.formatTokensCompact(thinkTok)}` : '';
     const outputTip =
       thinkTok > 0
         ? `Thinking output: ${styles.formatTokensOneDecimal(thinkTok)}${outputTok > 0 ? ` (${Math.round((thinkTok / outputTok) * 100)}%)` : ''}`
-        : '';
+        : `Output: ${styles.formatTokensOneDecimal(outputTok)} · No thinking`;
+    const renderTokSub = (sub) =>
+      sub
+        ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(sub)}</div>`
+        : '<div class="agt-tok-sub agt-num" data-empty="true">—</div>';
+    const renderTriSub = (sub) =>
+      sub
+        ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(sub)}</div>`
+        : '<div class="agt-tri-sub agt-num" data-empty="true">—</div>';
 
     const hasLatestSpeed =
       stats.latestSpeedTps !== null &&
@@ -191,14 +216,30 @@
     } else if (hasE2eSpeed) {
       speedSub = `E2E ${styles.formatSpeedCompact(stats.e2eSpeedTps)}`;
     }
-    const speedTipParts = [];
-    if (hasLatestSpeed) speedTipParts.push(`Latest: ${styles.formatSpeedCompact(stats.latestSpeedTps)}`);
-    if (hasAvgSpeed || sectionClass === 'agt-sec') {
-      speedTipParts.push(`Avg: ${styles.formatSpeedCompact(stats.outputSpeedTps)}`);
+    let speedTip = 'Decode speed: No timing data';
+    if (hasPeakSpeed && hasE2eSpeed) {
+      speedTip = `Peak: ${styles.formatSpeedCompact(stats.peakSpeedTps)} · E2E: ${styles.formatSpeedCompact(stats.e2eSpeedTps)}`;
+    } else if (hasPeakSpeed) {
+      const lead = hasLatestSpeed
+        ? `Latest: ${styles.formatSpeedCompact(stats.latestSpeedTps)} · `
+        : hasAvgSpeed
+          ? `Avg: ${styles.formatSpeedCompact(stats.outputSpeedTps)} · `
+          : '';
+      speedTip = `${lead}Peak: ${styles.formatSpeedCompact(stats.peakSpeedTps)}`;
+    } else if (hasE2eSpeed) {
+      const lead = hasLatestSpeed
+        ? `Latest: ${styles.formatSpeedCompact(stats.latestSpeedTps)} · `
+        : hasAvgSpeed
+          ? `Avg: ${styles.formatSpeedCompact(stats.outputSpeedTps)} · `
+          : '';
+      speedTip = `${lead}E2E: ${styles.formatSpeedCompact(stats.e2eSpeedTps)}`;
+    } else if (hasLatestSpeed && hasAvgSpeed) {
+      speedTip = `Latest: ${styles.formatSpeedCompact(stats.latestSpeedTps)} · Avg: ${styles.formatSpeedCompact(stats.outputSpeedTps)}`;
+    } else if (hasLatestSpeed) {
+      speedTip = `Latest speed: ${styles.formatSpeedCompact(stats.latestSpeedTps)}`;
+    } else if (hasAvgSpeed || sectionClass === 'agt-sec') {
+      speedTip = `Avg speed: ${styles.formatSpeedCompact(stats.outputSpeedTps)}`;
     }
-    if (hasPeakSpeed) speedTipParts.push(`Peak: ${styles.formatSpeedCompact(stats.peakSpeedTps)}`);
-    if (hasE2eSpeed) speedTipParts.push(`E2E: ${styles.formatSpeedCompact(stats.e2eSpeedTps)}`);
-    const speedTip = speedTipParts.join(' · ');
 
     const hasP50Ttft = stats.p50TtftMs !== null && stats.p50TtftMs !== undefined;
     const hasAvgTtft = stats.avgTtftMs !== null && stats.avgTtftMs !== undefined;
@@ -207,7 +248,11 @@
     const ttftTip =
       hasP50Ttft && hasAvgTtft
         ? `P50 median: ${styles.formatDurationCompact(stats.p50TtftMs)} · Avg: ${styles.formatDurationCompact(stats.avgTtftMs)}`
-        : '';
+        : hasP50Ttft
+          ? `P50 median: ${styles.formatDurationCompact(stats.p50TtftMs)}`
+          : hasAvgTtft
+            ? `Avg TTFT: ${styles.formatDurationCompact(stats.avgTtftMs)}`
+            : 'TTFT: No timing data';
 
     const hasModelTime =
       stats.modelTimeMs !== null &&
@@ -228,8 +273,8 @@
     const timeTip = hasToolTime
       ? `Model: ${styles.formatDurationCompact(stats.modelTimeMs || 0)} · Tools (merged): ${styles.formatDurationCompact(stats.toolTimeMs)}`
       : hasModelTime && Number(stats.modelTimeMs) > 0
-        ? `Model generation time: ${styles.formatDurationCompact(stats.modelTimeMs)}`
-        : '';
+        ? `Model: ${styles.formatDurationCompact(stats.modelTimeMs)} · No tool calls`
+        : 'Active time: No timing data';
 
     const tokBlockHtml =
       sumTok > 0 || sectionClass === 'agt-sec'
@@ -249,20 +294,20 @@
             <div style="width:${wOutput.toFixed(2)}%;background:${palette.contextLevels.orange};"></div>
           </div>
           <div class="agt-tok-mix">
-            <div class="agt-tok-col">
+            <div class="agt-tok-col" data-tip="${styles.escapeHtml(cacheTip)}">
               <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cache</span></div>
               <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(cacheTok)}</div>
-              ${cacheSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(cacheSub)}</div>` : ''}
+              ${renderTokSub(cacheSub)}
             </div>
-            <div class="agt-tok-col" ${inputTip ? `data-tip="${styles.escapeHtml(inputTip)}"` : ''}>
+            <div class="agt-tok-col" data-tip="${styles.escapeHtml(inputTip)}">
               <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>Input</span></div>
               <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(inputTok)}</div>
-              ${inputSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(inputSub)}</div>` : ''}
+              ${renderTokSub(inputSub)}
             </div>
-            <div class="agt-tok-col" ${outputTip ? `data-tip="${styles.escapeHtml(outputTip)}"` : ''}>
+            <div class="agt-tok-col" data-tip="${styles.escapeHtml(outputTip)}">
               <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.contextLevels.orange};"></span><span>Output</span></div>
               <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(outputTok)}</div>
-              ${outputSub ? `<div class="agt-tok-sub agt-num">${styles.escapeHtml(outputSub)}</div>` : ''}
+              ${renderTokSub(outputSub)}
             </div>
           </div>
         </div>`
@@ -275,20 +320,20 @@
         ? `
         <div class="${sectionClass}">
           <div class="agt-tri-row">
-            <div class="agt-tri-cell" ${speedTip ? `data-tip="${styles.escapeHtml(speedTip)}"` : ''}>
+            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(speedTip)}">
               <div class="agt-tri-lbl"><span>Speed</span></div>
               <div class="agt-tri-val agt-num">${styles.escapeHtml(primarySpeedStr)}</div>
-              ${speedSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(speedSub)}</div>` : ''}
+              ${renderTriSub(speedSub)}
             </div>
-            <div class="agt-tri-cell" ${ttftTip ? `data-tip="${styles.escapeHtml(ttftTip)}"` : ''}>
+            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(ttftTip)}">
               <div class="agt-tri-lbl"><span>TTFT</span></div>
               <div class="agt-tri-val agt-num">${styles.escapeHtml(primaryTtftStr)}</div>
-              ${ttftSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(ttftSub)}</div>` : ''}
+              ${renderTriSub(ttftSub)}
             </div>
-            <div class="agt-tri-cell" ${timeTip ? `data-tip="${styles.escapeHtml(timeTip)}"` : ''}>
+            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(timeTip)}">
               <div class="agt-tri-lbl"><span>Active Time</span></div>
               <div class="agt-tri-val agt-num">${styles.escapeHtml(styles.formatDurationCompact(activeTimeMs))}</div>
-              ${timeSub ? `<div class="agt-tri-sub agt-num">${styles.escapeHtml(timeSub)}</div>` : ''}
+              ${renderTriSub(timeSub)}
             </div>
           </div>
         </div>`
@@ -347,17 +392,14 @@
         multiHeaderText = `${firstShort} +${distinctModels.length - 1}`;
       }
     }
-    const multiTipLines = isMultiModel
-      ? distinctModels
-          .slice(0, 8)
-          .map((m) => {
-            const name = m.displayNameWithEffort || m.displayName;
-            return m.tokens > 0 ? `${name} · ${styles.formatTokensCompact(m.tokens)}` : name;
-          })
-          .join('\n')
+    const multiTipText = isMultiModel
+      ? `${distinctModels.length} models: ${distinctModels
+          .slice(0, 3)
+          .map((m) => m.shortModel || styles.shortenModelLabel(m.displayName))
+          .join(', ')}${distinctModels.length > 3 ? ` +${distinctModels.length - 3}` : ''}`
       : '';
     const headerModelHtml = isMultiModel
-      ? `<span class="agt-model-chip" data-tip="${styles.escapeHtml(multiTipLines)}">${styles.escapeHtml(multiHeaderText)}</span>`
+      ? `<span class="agt-model-chip" data-tip="${styles.escapeHtml(multiTipText)}">${styles.escapeHtml(multiHeaderText)}</span>`
       : modelName && modelName !== 'Unknown'
         ? `<span class="agt-model-chip">${styles.escapeHtml(modelName)}</span>`
         : '';
@@ -382,15 +424,22 @@
           : Math.max(0, (sessionData.totalTokens || 0) - mainTok);
       const subWord = `${subCount} ${subCount === 1 ? 'subagent' : 'subagents'}`;
       const subCostVal = sessionData.subagentSummary?.subagentCostUsd;
-      const subCostPart =
+      const subCostStr =
         subCostVal !== null && subCostVal !== undefined
-          ? ` (${styles.formatUsd(subCostVal, { isPriced: true, hasUnpriced: Boolean(sessionData.subagentSummary?.subagentHasUnpriced) })})`
+          ? styles.formatUsd(subCostVal, {
+              isPriced: true,
+              hasUnpriced: Boolean(sessionData.subagentSummary?.subagentHasUnpriced)
+            })
           : '';
       const splitText =
         subTok > 0
           ? `Main ${styles.formatTokensCompact(mainTok)} · Sub ${styles.formatTokensCompact(subTok)}`
           : `${subCount} sub`;
-      const splitTip = `Main: ${styles.formatTokensOneDecimal(mainTok)} (${mainCostStr}) · ${subWord}: ${styles.formatTokensCompact(subTok)}${subCostPart}`;
+      const splitTip = subCostStr
+        ? `Main: ${mainCostStr} · ${subWord}: ${subCostStr}`
+        : main.cost?.priced
+          ? `Main: ${styles.formatTokensOneDecimal(mainTok)} (${mainCostStr}) · ${subWord}: ${styles.formatTokensCompact(subTok)}`
+          : `Main: ${styles.formatTokensOneDecimal(mainTok)} · ${subWord}: ${styles.formatTokensCompact(subTok)}`;
       heroRightSubHtml = `<span class="agt-hero-split agt-num" data-tip="${styles.escapeHtml(splitTip)}">${styles.escapeHtml(splitText)}</span>`;
     }
 
@@ -431,7 +480,7 @@
       ? CACHE_WINDOW_MS - (nowMs - main.lastCallTimestampMs)
       : null;
     const cacheWinInlineHtml = main.lastCallTimestampMs
-      ? `<span class="agt-dim" aria-hidden="true">·</span><span class="agt-cache-win-inline ${remCacheMs > 0 ? 'agt-ice' : 'agt-muted'}" data-slot="cache-win" data-tip="5m local cache window since last call (est., not server TTL)">${styles.escapeHtml(styles.formatCacheWarmth(remCacheMs))}</span>`
+      ? `<span class="agt-dim" aria-hidden="true">·</span><span class="agt-cache-win-inline ${remCacheMs > 0 ? 'agt-ice' : 'agt-muted'}" data-slot="cache-win" data-tip="5m local cache window (est., not TTL)">${styles.escapeHtml(styles.formatCacheWarmth(remCacheMs))}</span>`
       : '';
     const tokenAndPerfHtml = renderTokenAndPerfBlocks(main, palette, {
       cacheWinInlineHtml,

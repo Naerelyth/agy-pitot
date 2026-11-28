@@ -538,7 +538,7 @@
               ? `~${styles.formatUsd(cu.costUsd, { isPriced: true, hasUnpriced: cu.hasUnpriced })}`
               : 'Unpriced';
             const usageTip = cu.hasUnpriced
-              ? 'Local usage since last reset · Includes unpriced model calls'
+              ? 'Since reset · Includes unpriced'
               : 'Local usage since last reset';
             rightFootHtml = `<span class="agt-pool-usage agt-num" data-tip="${styles.escapeHtml(usageTip)}"><span class="agt-pu-tok">${styles.escapeHtml(tokStr)}</span><span class="agt-pu-cost"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(costStr)}</span></span>`;
           } else {

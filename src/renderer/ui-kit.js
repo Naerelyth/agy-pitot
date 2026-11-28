@@ -184,7 +184,10 @@
       tipEl.removeAttribute?.('data-rich');
       if (tipEl.style) tipEl.style.maxWidth = `${Math.round(effMaxW)}px`;
       tipEl.textContent = content;
-      const estSingleLineW = content.length * 6.4 + 22;
+      const maxLineLen = content
+        .split('\n')
+        .reduce((max, line) => Math.max(max, line.length), 0);
+      const estSingleLineW = maxLineLen * 5.9 + 22;
       const needsWrap = content.includes('\n') || estSingleLineW > effMaxW;
       tipEl.setAttribute('data-multiline', String(needsWrap));
     }
