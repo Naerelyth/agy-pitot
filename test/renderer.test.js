@@ -5409,3 +5409,40 @@ test('session & subagent 3-column token strip: consistent hover tooltips and em-
     comp.dispose();
   }
 });
+
+test('dom-anchors: extractModelHint supports v2.36.0 data-model-label and locked aria-label formats', () => {
+  const domAnchors = require('../src/renderer/dom-anchors');
+  const mkTrigger = ({ dataModelLabel = '', ariaLabel = '', text = '' } = {}) => ({
+    getAttribute: (name) => {
+      if (name === 'data-model-label') return dataModelLabel || null;
+      if (name === 'aria-label') return ariaLabel || null;
+      return null;
+    },
+    textContent: text
+  });
+  assert.equal(
+    domAnchors.extractModelHint(
+      mkTrigger({
+        dataModelLabel: 'Gemini 4 Neon High · 1M',
+        ariaLabel: 'Select model, current: Gemini 4 Neon High · 1M'
+      })
+    ),
+    'Gemini 4 Neon High'
+  );
+  assert.equal(
+    domAnchors.extractModelHint(
+      mkTrigger({
+        ariaLabel: 'Model: Orchestrator Gemini 4 Carbon Medium · 1M. Ctrl+M'
+      })
+    ),
+    'Orchestrator Gemini 4 Carbon Medium'
+  );
+  assert.equal(
+    domAnchors.extractModelHint(
+      mkTrigger({
+        ariaLabel: 'Select model, current: Claude Sonnet 5.5 High. Quota notice'
+      })
+    ),
+    'Claude Sonnet 5.5 High'
+  );
+});

@@ -238,6 +238,24 @@ async function fetchUserAndCodeAssist(client, forceRefresh = false) {
   };
 }
 
+function resolveSummaryWorkspaceUris(summaries, conversationId) {
+  const byId = summaries?.byId;
+  if (!byId || typeof byId.get !== 'function') return [];
+  let cur = byId.get(conversationId);
+  for (let hop = 0; hop < 2 && cur; hop++) {
+    if (Array.isArray(cur.workspaceUris) && cur.workspaceUris.length > 0) {
+      return cur.workspaceUris;
+    }
+    if (typeof cur.workspaceUri === 'string' && cur.workspaceUri.trim()) {
+      return [cur.workspaceUri.trim()];
+    }
+    const parentId = cur.parentConversationId || cur.rootConversationId || '';
+    if (!parentId || parentId === cur.conversationId) break;
+    cur = byId.get(parentId);
+  }
+  return [];
+}
+
 module.exports = {
   extractChatModelCalls,
   hasContextSectionsOrTools,
@@ -253,5 +271,6 @@ module.exports = {
   isRpcStepStatusActive,
   isTrajectoryRunning,
   isSaneContextLimit,
-  fetchUserAndCodeAssist
+  fetchUserAndCodeAssist,
+  resolveSummaryWorkspaceUris
 };

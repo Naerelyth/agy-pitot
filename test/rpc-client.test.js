@@ -99,8 +99,8 @@ test('rpc-client: streamContextWindowUsage and getTokenBase send Connect envelop
       getActiveLsBaseUrl: () => 'https://127.0.0.1:45301',
       getActiveLsCsrfToken: () => `stok-${tokenVersion}`
     },
-    transport: async ({ url, headers }) => {
-      unaryCalls.push({ url, headers });
+    transport: async ({ url, headers, body }) => {
+      unaryCalls.push({ url, headers, body: JSON.parse(body || '{}') });
       return { statusCode: 200, text: JSON.stringify({ customizationTokenBase: { totalTokens: 1200, groups: [] } }) };
     },
     streamTransport: async ({ url, headers, envelope }) => {
@@ -132,10 +132,15 @@ test('rpc-client: streamContextWindowUsage and getTokenBase send Connect envelop
   const bodyLen = streamCalls[0].envelope.readUInt32BE(1);
   const bodyObj = JSON.parse(streamCalls[0].envelope.subarray(5, 5 + bodyLen).toString('utf8'));
   assert.equal(bodyObj.conversationId, 'conv-123');
+  assert.deepEqual(bodyObj.initialStepsPageBounds, { startIndex: 0, endIndexExclusive: 0 });
+  assert.deepEqual(bodyObj.initialGeneratorMetadatasPageBounds, { startIndex: 0, endIndexExclusive: 0 });
+  assert.deepEqual(bodyObj.initialExecutorMetadatasPageBounds, { startIndex: 0, endIndexExclusive: 0 });
+  assert.equal(bodyObj.trajectoryVerbosity, 2);
 
-  const tokenBase = await client.getTokenBase();
+  const tokenBase = await client.getTokenBase({ workspaceUris: ['file:///repo/app'] });
   assert.equal(tokenBase.customizationTokenBase.totalTokens, 1200);
   assert.ok(unaryCalls[0].url.endsWith('/exa.language_server_pb.LanguageServerService/GetTokenBase'));
+  assert.deepEqual(unaryCalls[0].body, { workspaceUris: ['file:///repo/app'] });
 });
 
 test('rpc-client: getLoadCodeAssist and retrieveUserQuotaSummary forward forceRefresh payload when requested', async () => {

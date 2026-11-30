@@ -108,11 +108,16 @@ function readConversationSummaries(dataDir = DEFAULT_DATA_DIR) {
 
   const db = openReadOnlyDb(dbPath);
   try {
+    let hasWsCol = false;
+    try {
+      const cols = db.prepare('PRAGMA table_info(conversation_summaries)').all();
+      hasWsCol = cols.some((c) => c && c.name === 'workspace_uris');
+    } catch {}
     const rows = db
       .prepare(
         `SELECT conversation_id, title, preview, step_count, last_modified_time,
                 status, project_id, agent_name, parent_conversation_id,
-                nesting_depth, killed, last_user_input_time, raw_summary
+                nesting_depth, killed, last_user_input_time${hasWsCol ? ', workspace_uris' : ''}, raw_summary
          FROM conversation_summaries`
       )
       .all();
@@ -120,6 +125,25 @@ function readConversationSummaries(dataDir = DEFAULT_DATA_DIR) {
     for (const r of rows) {
       const id = r.conversation_id;
       const pbInfo = r.raw_summary ? parseRawSummary(r.raw_summary) : {};
+      let workspaceUris = [];
+      if (typeof r.workspace_uris === 'string') {
+        const rawWs = r.workspace_uris.trim();
+        if (rawWs.startsWith('[')) {
+          try {
+            const parsedWs = JSON.parse(rawWs);
+            if (Array.isArray(parsedWs)) {
+              workspaceUris = parsedWs
+                .filter((u) => typeof u === 'string' && u.trim().length > 0)
+                .map((u) => u.trim());
+            }
+          } catch {}
+        } else if (rawWs) {
+          workspaceUris = [rawWs];
+        }
+      }
+      if (workspaceUris.length === 0 && pbInfo.workspaceUri) {
+        workspaceUris = [pbInfo.workspaceUri];
+      }
       const parentId = r.parent_conversation_id || pbInfo.parentConversationId || '';
       const rootFromPb = pbInfo.rootConversationId || '';
       const agentName = r.agent_name || pbInfo.subagentSpec?.typeName || '';
@@ -167,7 +191,9 @@ function readConversationSummaries(dataDir = DEFAULT_DATA_DIR) {
         normalizedStatus: normalizeSubagentStatus({ status: r.status, killed: Boolean(r.killed) }),
         stepCount: Number(r.step_count) || 0,
         lastModifiedMs,
-        subagentModelNum: pbInfo.subagentSpec?.modelEnum || null
+        subagentModelNum: pbInfo.subagentSpec?.modelEnum || null,
+        workspaceUris,
+        workspaceUri: workspaceUris[0] || pbInfo.workspaceUri || ''
       };
 
       byId.set(id, item);

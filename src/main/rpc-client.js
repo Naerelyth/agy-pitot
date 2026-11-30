@@ -422,10 +422,13 @@ function createRpcClient(rawOrigin, options = {}) {
     { timeoutMs: streamTimeoutMs = 2500, maxFrameBytes = 16 * 1024 * 1024 } = {}
   ) {
     if (!conversationId || typeof conversationId !== 'string') return null;
+    const emptyBounds = { startIndex: 0, endIndexExclusive: 0 };
     const bodyJson = JSON.stringify({
       conversationId,
-      initialStepsPageBounds: { startIndex: 0, endIndex: 1 },
-      trajectoryVerbosity: 1,
+      initialStepsPageBounds: emptyBounds,
+      initialGeneratorMetadatasPageBounds: emptyBounds,
+      initialExecutorMetadatasPageBounds: emptyBounds,
+      trajectoryVerbosity: 2,
       disableRehydration: true
     });
     const bodyBuf = Buffer.from(bodyJson, 'utf8');
@@ -461,12 +464,16 @@ function createRpcClient(rawOrigin, options = {}) {
       call('GetLoadCodeAssist', forceRefresh ? { forceRefresh: true } : {}),
     retrieveUserQuotaSummary: ({ forceRefresh = false } = {}) =>
       call('RetrieveUserQuotaSummary', forceRefresh ? { forceRefresh: true } : {}),
-    getTokenBase: () => call('GetTokenBase', {}),
+    getTokenBase: ({ workspaceUris = null } = {}) =>
+      call(
+        'GetTokenBase',
+        Array.isArray(workspaceUris) && workspaceUris.length > 0 ? { workspaceUris } : {}
+      ),
     streamContextWindowUsage,
     getCascadeTrajectory: (cascadeId) =>
-      call('GetCascadeTrajectory', { cascadeId, trajectoryVerbosity: 3 }),
+      call('GetCascadeTrajectory', { cascadeId, trajectoryVerbosity: 2 }),
     getCascadeTrajectorySteps: (cascadeId, stepOffset = 0) =>
-      call('GetCascadeTrajectorySteps', { cascadeId, stepOffset, trajectoryVerbosity: 3 }),
+      call('GetCascadeTrajectorySteps', { cascadeId, stepOffset, trajectoryVerbosity: 2 }),
     getCascadeTrajectoryGeneratorMetadata: (cascadeId, { offset = 0, includeMessages = false } = {}) =>
       call('GetCascadeTrajectoryGeneratorMetadata', {
         cascadeId,

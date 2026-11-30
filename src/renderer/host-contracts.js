@@ -144,12 +144,24 @@
     return Math.round(val);
   }
 
+  function stripModelContextWindowSuffix(raw) {
+    return String(raw || '')
+      .replace(/\s*(?:\u00b7|\|)\s*\d+(?:\.\d+)?\s*[MK]\s*$/i, '')
+      .trim();
+  }
+
   function extractModelHint(trigger) {
     if (!trigger) return null;
+    const dataLabel = stripModelContextWindowSuffix(trigger.getAttribute?.('data-model-label'));
+    if (dataLabel) return dataLabel;
     const aria = trigger.getAttribute?.('aria-label') || '';
-    const m = aria.match(/current:\s*(.+)$/i);
-    if (m && m[1]) return m[1].trim();
-    return (trigger.textContent || '').trim() || null;
+    const m = aria.match(/(?:current|^model):\s*(.+)$/i);
+    if (m && m[1]) {
+      const cleanedAria = m[1].trim().replace(/\.\s+[A-Z][^.]*$/, '');
+      const stripped = stripModelContextWindowSuffix(cleanedAria);
+      if (stripped) return stripped;
+    }
+    return stripModelContextWindowSuffix(trigger.textContent) || null;
   }
 
   return {

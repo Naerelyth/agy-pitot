@@ -808,8 +808,9 @@ test('collector: getContextBreakdown enriches coarse RPC payload via StreamAgent
             ]
           };
         },
-        getTokenBase: async () => {
+        getTokenBase: async (opts) => {
           tokenBaseCalls++;
+          assert.equal(opts === undefined || Array.isArray(opts.workspaceUris), true);
           return {
             customizationTokenBase: {
               totalTokens: 10000,

@@ -26,7 +26,8 @@ const {
   isRemoteWorkspaceUri,
   isTrajectoryRunning,
   isSaneContextLimit,
-  fetchUserAndCodeAssist
+  fetchUserAndCodeAssist,
+  resolveSummaryWorkspaceUris
 } = require('./collector-helpers');
 
 const DEFAULT_STATE_DIR = getDefaultStateDir();
@@ -599,34 +600,24 @@ function createCollector(options = {}) {
     };
   }
 
-  async function getTokenBaseChildrenCached(origin, client) {
+  async function getTokenBaseChildrenCached(origin, client, workspaceUris = []) {
     if (!client || typeof client.getTokenBase !== 'function') return null;
     const normOrigin = rpcClient.normalizeLoopbackOrigin(origin) || '__default__';
+    const wsList = Array.isArray(workspaceUris) ? workspaceUris.filter(Boolean) : [];
+    const cacheKey = `${normOrigin}|${wsList.join(',')}`;
     const nowMs = nowFn();
-    const cached = tokenBaseCacheByOrigin.get(normOrigin);
+    const cached = lruGet(tokenBaseCacheByOrigin, cacheKey);
     if (cached) {
-      if (cached.children && nowMs - cached.fetchedAtMs < TOKEN_BASE_TTL_MS) {
-        return cached.children;
-      }
-      if (!cached.children && nowMs - cached.failedAtMs < TOKEN_BASE_RETRY_MS) {
-        return null;
-      }
+      if (cached.children && nowMs - cached.fetchedAtMs < TOKEN_BASE_TTL_MS) return cached.children;
+      if (!cached.children && nowMs - cached.failedAtMs < TOKEN_BASE_RETRY_MS) return null;
     }
     try {
-      const res = await client.getTokenBase();
+      const res = await client.getTokenBase(wsList.length > 0 ? { workspaceUris: wsList } : undefined);
       const children = context.extractTokenBaseChildren(res);
-      tokenBaseCacheByOrigin.set(normOrigin, {
-        children,
-        fetchedAtMs: nowMs,
-        failedAtMs: children ? 0 : nowMs
-      });
+      lruSet(tokenBaseCacheByOrigin, cacheKey, { children, fetchedAtMs: nowMs, failedAtMs: children ? 0 : nowMs }, 32);
       return children;
     } catch {
-      tokenBaseCacheByOrigin.set(normOrigin, {
-        children: cached?.children || null,
-        fetchedAtMs: cached?.fetchedAtMs || 0,
-        failedAtMs: nowMs
-      });
+      lruSet(tokenBaseCacheByOrigin, cacheKey, { children: cached?.children || null, fetchedAtMs: cached?.fetchedAtMs || 0, failedAtMs: nowMs }, 32);
       return cached?.children || null;
     }
   }
@@ -792,9 +783,10 @@ function createCollector(options = {}) {
     let tokenBaseChildren = null;
     if (client) {
       const needStreamHost = hostCatCount <= 3;
+      const wsUris = resolveSummaryWorkspaceUris(getCachedSummaries(), conversationId);
       const [streamRes, tokenBaseRes] = await Promise.all([
         needStreamHost ? getStreamHostContextCached(client, conversationId, dbFingerprint) : Promise.resolve(null),
-        getTokenBaseChildrenCached(origin, client)
+        getTokenBaseChildrenCached(origin, client, wsUris)
       ]);
       tokenBaseChildren = tokenBaseRes;
       if (streamRes) {

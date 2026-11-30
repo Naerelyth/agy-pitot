@@ -561,3 +561,46 @@ test('sqlite-reader: filters pending, errored, intentOnly, and failed checkpoint
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('sqlite-reader: extracts workspace_uris JSON column when present in conversation_summaries', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-pitot-sq-ws-'));
+  try {
+    const sumDb = new DatabaseSync(path.join(tmpDir, 'conversation_summaries.db'));
+    sumDb.exec(`
+      CREATE TABLE conversation_summaries (
+        conversation_id TEXT PRIMARY KEY, title TEXT DEFAULT '', preview TEXT DEFAULT '',
+        step_count INTEGER DEFAULT 0, last_modified_time TEXT NOT NULL, status TEXT DEFAULT '',
+        project_id TEXT DEFAULT '', agent_name TEXT DEFAULT '', parent_conversation_id TEXT DEFAULT '',
+        nesting_depth INTEGER DEFAULT 0, killed INTEGER DEFAULT 0, last_user_input_time TEXT NOT NULL,
+        workspace_uris TEXT NOT NULL DEFAULT '', raw_summary BLOB
+      );
+    `);
+    sumDb
+      .prepare('INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(
+        'ws-conv-1',
+        'Workspace Test',
+        '',
+        2,
+        '2026-11-30 00:00:00',
+        'CASCADE_RUN_STATUS_IDLE',
+        '',
+        '',
+        '',
+        0,
+        0,
+        '2026-11-30 00:00:00',
+        '["file:///home/moon/project-a"]',
+        null
+      );
+    sumDb.close();
+
+    const summaries = reader.readConversationSummaries(tmpDir);
+    const entry = summaries.byId.get('ws-conv-1');
+    assert.ok(entry);
+    assert.equal(entry.workspaceUri, 'file:///home/moon/project-a');
+    assert.deepEqual(entry.workspaceUris, ['file:///home/moon/project-a']);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
