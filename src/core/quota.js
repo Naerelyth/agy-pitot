@@ -208,17 +208,26 @@ function resolveQuotaPoolKey(input) {
     s.includes('sonnet') ||
     s.includes('haiku') ||
     s.includes('gpt-oss') ||
-    /\bgpt\b/.test(s)
+    /\bgpt\b/.test(s) ||
+    /\bm(?:35|40[0-5])\b/.test(s)
   ) {
     return 'claude_3p';
   }
-  if (s.includes('carbon') || /\bm667\b|\bm670\b/.test(s)) {
+  if (s.includes('neon') || /\bm53[2-7]\b/.test(s)) {
+    return 'gemini_main';
+  }
+  if (s.includes('carbon') || /\bm(?:427|437|438|667|670)\b/.test(s) || /\bgemini-pro-orchestrator(?!-)/.test(s)) {
     return 'gemini_carbon';
   }
-  if (s.includes('argon') || /\bm668\b|\bm681\b|\bgemini-pro-orchestrator\b/.test(s)) {
+  if (s.includes('argon') || /\bm(?:417|418|419|668|681)\b/.test(s) || /\bgemini-pro-orchestrator-(?:argon|g1-pro)\b/.test(s)) {
     return 'gemini_argon';
   }
-  if (s.includes('neon') || s.includes('hydrogen') || s.includes('flash') || s.includes('gemini')) {
+  if (
+    s.includes('hydrogen') ||
+    s.includes('flash') ||
+    s.includes('gemini') ||
+    /\bm(?:16|71|132|264|298|318|319|320|52[5-8]|530|669)\b/.test(s)
+  ) {
     return 'gemini_main';
   }
   return `group_${s.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'other'}`;

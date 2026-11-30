@@ -54,16 +54,22 @@ const TOKEN_TYPE_STRING_MAP = {
   TOKEN_TYPE_SUBAGENTS: 'subagents',
   TOKEN_TYPE_PLUGINS: 'plugins',
   TOKEN_TYPE_MEMORIES: 'memories',
-  TOKEN_TYPE_MEMORY: 'memories'
+  TOKEN_TYPE_MEMORY: 'memories',
+  TOKEN_TYPE_WORKFLOWS: 'other',
+  TOKEN_TYPE_FLOWS: 'other'
 };
 
 const TOKEN_TYPE_NUM_MAP = {
   1: 'system_prompt',
+  2: 'builtin_tools',
   3: 'rules',
   4: 'mcp_tools',
   5: 'skills',
   6: 'subagents',
-  9: 'plugins'
+  7: 'messages_outputs',
+  8: 'other',
+  9: 'plugins',
+  10: 'other'
 };
 
 const DEFAULT_UNIT_BY_CATEGORY = {
@@ -147,6 +153,9 @@ function classifyTokenType(rawType) {
   const typeStr = String(rawType).trim().toUpperCase();
   if (!typeStr) return null;
   if (TOKEN_TYPE_STRING_MAP[typeStr]) return TOKEN_TYPE_STRING_MAP[typeStr];
+  if (TOKEN_TYPE_STRING_MAP[`TOKEN_TYPE_${typeStr}`]) {
+    return TOKEN_TYPE_STRING_MAP[`TOKEN_TYPE_${typeStr}`];
+  }
   if (/^\d+$/.test(typeStr)) return TOKEN_TYPE_NUM_MAP[Number(typeStr)] || null;
   return null;
 }
@@ -177,7 +186,7 @@ function classifyPromptSection(section) {
 function classifyHostBreakdownLabel(label, rawType = null) {
   const byType = classifyTokenType(rawType);
   const s = String(label || '').trim().toLowerCase();
-  if (byType && byType !== 'system_prompt') return byType;
+  if (byType && byType !== 'system_prompt' && byType !== 'other') return byType;
   if (byType === 'system_prompt') {
     const byTitle = classifySectionTitle(s);
     return byTitle || 'system_prompt';

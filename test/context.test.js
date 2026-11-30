@@ -483,3 +483,13 @@ test('context: parses promptSections drilldowns, aggregates Messages step bucket
   assert.ok(msgs.detail.items.some((x) => x.label === 'Compaction Summary (1)' && x.tokens === 17000));
   assert.ok(msgs.detail.items.some((x) => x.label === 'Assistant Replies (1)' && x.tokens === 10000));
 });
+
+test('context: classifies v2.36.0 numeric and unprefixed TokenType variants cleanly', () => {
+  assert.equal(context.classifyTokenType(2), 'builtin_tools');
+  assert.equal(context.classifyTokenType(7), 'messages_outputs');
+  assert.equal(context.classifyTokenType(8), 'other');
+  assert.equal(context.classifyTokenType(10), 'other');
+  assert.equal(context.classifyTokenType('WORKFLOWS'), 'other');
+  assert.equal(context.classifyTokenType('TOKEN_TYPE_FLOWS'), 'other');
+  assert.equal(context.classifyTokenType('SKILLS'), 'skills');
+});

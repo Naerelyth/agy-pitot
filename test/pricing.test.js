@@ -32,6 +32,38 @@ test('pricing: resolves priced models including Neon, Orchestrator Carbon/Argon,
   assert.equal(orchArgon.modelKey, 'gemini-4-argon');
   assert.equal(orchArgon.isPriced, true);
 
+  // Orchestrator (Neon) has modelNum=1537 and responseModel='gemini-pro-orchestrator-neon'
+  const orchNeon = pricing.resolveModelIdentity({
+    modelDisplayName: 'Orchestrator (Neon)',
+    responseModel: 'gemini-pro-orchestrator-neon',
+    modelNum: 1537
+  });
+  assert.equal(orchNeon.modelKey, 'gemini-4-neon');
+  assert.equal(orchNeon.pricingKey, 'gemini-4-neon');
+  assert.equal(orchNeon.isPriced, true);
+
+  // Claude Sonnet 5.5, GPT-OSS 120B (Unpriced), Gemini 3.8 Flash, and historical M298 placeholder
+  const sonnet55 = pricing.resolveModelIdentity({ modelNum: 1403, modelEnum: 'MODEL_PLACEHOLDER_M403' });
+  assert.equal(sonnet55.modelKey, 'claude-sonnet-5-5');
+  assert.equal(sonnet55.displayName, 'Claude Sonnet 5.5');
+  assert.equal(sonnet55.effort, 'low');
+  assert.equal(sonnet55.isPriced, true);
+
+  const gptOss = pricing.resolveModelIdentity({ modelNum: 342, modelEnum: 'MODEL_OPENAI_GPT_OSS_120B_MEDIUM' });
+  assert.equal(gptOss.displayName, 'GPT-OSS 120B');
+  assert.equal(gptOss.effort, 'medium');
+  assert.equal(gptOss.isPriced, false);
+
+  const flash38 = pricing.resolveModelIdentity({ modelEnum: 'MODEL_PLACEHOLDER_M318', responseModel: 'gemini-3.8-flash-n' });
+  assert.equal(flash38.modelKey, 'gemini-3.8-flash');
+  assert.equal(flash38.effort, 'high');
+  assert.equal(flash38.isPriced, true);
+
+  const flash37Placeholder = pricing.resolveModelIdentity({ modelEnum: 'MODEL_PLACEHOLDER_M298', modelNum: 1298 });
+  assert.equal(flash37Placeholder.modelKey, 'gemini-3.7-flash');
+  assert.equal(flash37Placeholder.displayName, 'Gemini 3.7 Flash');
+  assert.equal(flash37Placeholder.isPriced, false);
+
   // Unknown bare orchestrator without hint stays unpriced
   const orchBare = pricing.resolveModelIdentity({
     responseModel: 'gemini-pro-orchestrator'

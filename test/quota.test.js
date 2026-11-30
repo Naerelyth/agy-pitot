@@ -215,9 +215,12 @@ test('quota: computeWeeklyCycleInfo computes lastResetAtMs and elapsedMs without
   assert.equal(depleted.lastResetAtMs, nowMs + 24 * HOUR - WEEK);
   assert.equal(depleted.elapsedMs, WEEK - 24 * HOUR);
 
-  // 4. Haiku & GPT map to claude_3p pool
+  // 4. Haiku & GPT map to claude_3p pool; Orchestrator variants route to their respective Gemini pools
   assert.equal(quota.resolveQuotaPoolKey('Claude Haiku 4.5'), 'claude_3p');
   assert.equal(quota.resolveQuotaPoolKey('GPT-5 Mini'), 'claude_3p');
+  assert.equal(quota.resolveQuotaPoolKey({ modelId: 'gemini-pro-orchestrator-neon', modelEnum: 'MODEL_PLACEHOLDER_M537' }), 'gemini_main');
+  assert.equal(quota.resolveQuotaPoolKey({ modelId: 'gemini-pro-orchestrator', modelEnum: 'MODEL_PLACEHOLDER_M667' }), 'gemini_carbon');
+  assert.equal(quota.resolveQuotaPoolKey({ modelId: 'gemini-pro-orchestrator-argon', modelEnum: 'MODEL_PLACEHOLDER_M681' }), 'gemini_argon');
 });
 
 test('quota: live LoadCodeAssist tier supersedes stale UserStatus.userTier across Google One upgrades and downgrades', () => {

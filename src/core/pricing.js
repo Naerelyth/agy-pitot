@@ -142,27 +142,74 @@ const FAMILY_DISPLAY_NAMES = {
   'claude-sonnet-5-5': 'Claude Sonnet 5.5'
 };
 
-// Verified v2.34.0 integer Model enum fallbacks from local SQLite databases
+// Verified v2.36.0 integer Model enum fallbacks from live host RPC & local SQLite databases
 const MODEL_ENUM_FALLBACK = {
+  333: 'Claude Sonnet 4.5',
+  334: 'Claude Sonnet 4.5 (Thinking)',
+  340: 'Claude Haiku 4.5',
+  341: 'Claude Haiku 4.5 (Thinking)',
+  342: 'GPT-OSS 120B (Medium)',
+  1016: 'Gemini 3.1 Pro (High)',
+  1035: 'Claude Sonnet 4.6',
+  1071: 'Gemini 3.6 Flash (High)',
+  1132: 'Gemini 3.5 Flash (High)',
+  1264: 'Gemini 3.6 Flash (High)',
+  1298: 'Gemini 3.7 Flash (High)',
+  1318: 'Gemini 3.8 Flash (High)',
+  1319: 'Gemini 3.8 Flash (Medium)',
+  1320: 'Gemini 3.8 Flash (Low)',
   1400: 'Claude Opus 5.5 (Low)',
+  1401: 'Claude Opus 5.5 (Medium)',
   1402: 'Claude Opus 5.5 (High)',
+  1403: 'Claude Sonnet 5.5 (Low)',
+  1404: 'Claude Sonnet 5.5 (Medium)',
+  1405: 'Claude Sonnet 5.5 (High)',
   1417: 'Gemini 4 Argon (High)',
   1418: 'Gemini 4 Argon (Medium)',
+  1419: 'Gemini 4 Argon (Low)',
+  1427: 'Gemini 4 Carbon (High)',
   1437: 'Gemini 4 Carbon (Medium)',
+  1438: 'Gemini 4 Carbon (Low)',
   1525: 'Gemini 4 Hydrogen (High)',
   1526: 'Gemini 4 Hydrogen (Medium)',
   1527: 'Gemini 4 Hydrogen (Low)',
+  1528: 'Gemini 4 Hydrogen (XHigh)',
   1530: 'Gemini 4 Hydrogen (High)',
   1532: 'Gemini 4 Neon (High)',
   1533: 'Gemini 4 Neon (Medium)',
   1534: 'Gemini 4 Neon (Low)',
   1535: 'Gemini 4 Neon (XHigh)',
-  1667: 'Orchestrator (Carbon)'
+  1537: 'Orchestrator (Neon)',
+  1667: 'Orchestrator (Carbon)',
+  1668: 'Orchestrator (Argon)',
+  1669: 'Gemini 4 Hydrogen (Orchestrator)',
+  1681: 'Orchestrator (Argon)'
 };
+
+function resolvePlaceholderFallback(str) {
+  if (!str || typeof str !== 'string') return '';
+  const m = str.match(/\b(?:MODEL_)?PLACEHOLDER_M(\d+)\b/i);
+  if (m) return MODEL_ENUM_FALLBACK[1000 + Number(m[1])] || '';
+  if (/(?:^|_)OPENAI_GPT_OSS_120B_MEDIUM\b/i.test(str)) return MODEL_ENUM_FALLBACK[342] || '';
+  return '';
+}
+
+function normalizeUnpricedModelDisplay(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return null;
+  if (/^gemini-3\.7-flash/i.test(s)) return { modelKey: 'gemini-3.7-flash', displayName: 'Gemini 3.7 Flash' };
+  if (/^gemini-3\.6-flash/i.test(s)) return { modelKey: 'gemini-3.6-flash', displayName: 'Gemini 3.6 Flash' };
+  if (/^gemini-3\.5-flash(?!-lite)/i.test(s)) return { modelKey: 'gemini-3.5-flash', displayName: 'Gemini 3.5 Flash' };
+  if (/^claude-sonnet-4[._-]6/i.test(s)) return { modelKey: 'claude-sonnet-4-6', displayName: 'Claude Sonnet 4.6' };
+  if (/^(?:MODEL_)?OPENAI_GPT_OSS_120B|^gpt[- ]oss[- ]120b/i.test(s)) {
+    return { modelKey: 'gpt-oss-120b', displayName: 'GPT-OSS 120B' };
+  }
+  return null;
+}
 
 function stripEffortSuffix(name) {
   return String(name || '')
-    .replace(/\s*\((?:Minimal|Low|Medium|High|XHigh|Extra\s*High|Max)\)\s*$/i, '')
+    .replace(/\s*\((?:Minimal|Low|Medium|High|XHigh|Extra\s*High|Max|Orchestrator|Thinking)\)\s*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -257,6 +304,23 @@ function resolveModelIdentity(input) {
     rawName = candidates[0] || '';
   }
 
+  let resolvedHumanFallback = '';
+  const extraFallbacks = [];
+  for (const c of candidates) {
+    const fb = resolvePlaceholderFallback(c);
+    if (fb) {
+      if (!resolvedHumanFallback) resolvedHumanFallback = fb;
+      if (!candidates.includes(fb)) extraFallbacks.push(fb);
+    }
+  }
+  if (extraFallbacks.length > 0) candidates = [...candidates, ...extraFallbacks];
+  if (
+    resolvedHumanFallback &&
+    (/^(?:MODEL_)?(?:PLACEHOLDER_M\d+|OPENAI_GPT_OSS_)/i.test(rawName) || !rawName)
+  ) {
+    rawName = resolvedHumanFallback;
+  }
+
   let effort = null;
   for (const c of candidates) {
     effort = extractEffortSuffix(c);
@@ -307,6 +371,21 @@ function resolveModelIdentity(input) {
       pricingKey,
       isPriced: pricingKey !== null
     };
+  }
+
+  for (const c of candidates) {
+    const unpricedKnown = normalizeUnpricedModelDisplay(c);
+    if (unpricedKnown) {
+      return {
+        modelKey: unpricedKnown.modelKey,
+        displayName: unpricedKnown.displayName,
+        effort,
+        displayNameWithEffort: effort ? `${unpricedKnown.displayName} (${effort})` : unpricedKnown.displayName,
+        rawName,
+        pricingKey: null,
+        isPriced: false
+      };
+    }
   }
 
   const cleaned = stripEffortSuffix(rawName);

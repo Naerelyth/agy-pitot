@@ -579,7 +579,7 @@ function computeModelContexts(validCalls = [], fallbackContextLimit = null) {
   const execCall = roleCalls.execution[roleCalls.execution.length - 1];
   const plannerModel = resolveModelIdentity(plannerCall.modelInput);
   const execModel = resolveModelIdentity(execCall.modelInput);
-  if (plannerModel.id && execModel.id && plannerModel.id === execModel.id) {
+  if (plannerModel.modelKey && plannerModel.modelKey !== 'unknown' && plannerModel.modelKey === execModel.modelKey) {
     return [];
   }
 
@@ -607,10 +607,40 @@ function computeModelContexts(validCalls = [], fallbackContextLimit = null) {
   });
 }
 
+function assignSessionOrchestratorRoles(calls = []) {
+  let sessionExecEnum = null;
+  for (let i = calls.length - 1; i >= 0; i--) {
+    const execEnum = Number(calls[i]?.executionModelEnum);
+    if (Number.isFinite(execEnum) && execEnum > 0) {
+      sessionExecEnum = execEnum;
+      break;
+    }
+  }
+  for (const c of calls) {
+    if (!c || c.role) continue;
+    const rawNum = c.modelInput?.modelNum;
+    const mNum = rawNum !== null && rawNum !== undefined && rawNum !== '' && Number.isFinite(Number(rawNum))
+      ? Number(rawNum)
+      : null;
+    const disp = String(c.modelInput?.modelDisplayName || '').trim();
+    const resp = String(c.modelInput?.responseModel || '').trim().toLowerCase();
+    if (sessionExecEnum !== null && mNum !== null) {
+      c.role = mNum === sessionExecEnum ? 'execution' : 'planner';
+    } else if (sessionExecEnum === null) {
+      if (mNum === 1669 || resp === 'gemini-flash-worker-agy' || (/\(orchestrator\)/i.test(disp) && !/^orchestrator\b/i.test(disp))) {
+        c.role = 'execution';
+      } else if ((mNum !== null && [1537, 1667, 1668, 1681].includes(mNum)) || /^orchestrator\b/i.test(disp) || /^gemini-pro-orchestrator/i.test(resp)) {
+        c.role = 'planner';
+      }
+    }
+  }
+}
+
 function computeSessionStats(input = {}) {
   const rawCalls = Array.isArray(input.calls) ? input.calls : [];
   const normalized = rawCalls.map(normalizeCall).filter(Boolean);
   const validCalls = deduplicateValidCalls(normalized.filter(isValidCall));
+  assignSessionOrchestratorRoles(validCalls);
 
   let inputTokens = 0;
   let outputTokens = 0;

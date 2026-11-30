@@ -829,4 +829,51 @@ test('session: pairs visible responseOutputTokens with streamingMs, quarantines 
     ]
   });
   assert.ok(shortWindowStats.outputSpeedTps < 5, `expected wholeTurnMs fallback, got ${shortWindowStats.outputSpeedTps}`);
+
+  // 5. Tail-only executionModelEnum (stripped from earlier SQLite rows) propagates across session for modelContexts & Plan/Exec roles
+  const tailExecOrch = session.computeSessionStats({
+    conversationId: 'tail-exec-orch',
+    calls: [
+      {
+        modelNum: 1537,
+        modelDisplayName: 'Orchestrator (Neon)',
+        responseModel: 'gemini-pro-orchestrator-neon',
+        inputTokens: 12000,
+        cacheReadTokens: 60000,
+        outputTokens: 300
+      },
+      {
+        modelNum: 1669,
+        modelDisplayName: 'Gemini 4 Hydrogen (Orchestrator)',
+        responseModel: 'gemini-flash-worker-agy',
+        inputTokens: 8000,
+        cacheReadTokens: 20000,
+        outputTokens: 500
+      },
+      {
+        modelNum: 1537,
+        modelDisplayName: 'Orchestrator (Neon)',
+        responseModel: 'gemini-pro-orchestrator-neon',
+        executionModelEnum: 1669,
+        inputTokens: 5000,
+        cacheReadTokens: 80000,
+        outputTokens: 400
+      }
+    ]
+  });
+  assert.equal(tailExecOrch.modelContexts.length, 2);
+  assert.equal(tailExecOrch.modelContexts[0].label, 'Plan');
+  assert.equal(tailExecOrch.modelContexts[0].usedTokens, 85000);
+  assert.equal(tailExecOrch.modelContexts[1].label, 'Exec');
+  assert.equal(tailExecOrch.modelContexts[1].usedTokens, 28000);
+
+  // Same-family planner and execution modelKey skips duplicate Plan/Exec split cleanly
+  const sameFamilyOrch = session.computeSessionStats({
+    conversationId: 'same-family-orch',
+    calls: [
+      { role: 'planner', modelDisplayName: 'Gemini 4 Neon (High)', inputTokens: 10000, outputTokens: 200 },
+      { role: 'execution', modelDisplayName: 'Gemini 4 Neon (Low)', inputTokens: 8000, outputTokens: 200 }
+    ]
+  });
+  assert.deepEqual(sameFamilyOrch.modelContexts, []);
 });
