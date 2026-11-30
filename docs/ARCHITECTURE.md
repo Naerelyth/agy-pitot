@@ -54,7 +54,7 @@ Every `.js` file under `src/` and `scripts/` is capped at `1,100` lines, and pac
 - [asar-lib.js](../scripts/asar-lib.js): Pure-Node ASAR archive reader, integrity header calculator, and writer.
 - [install.js](../scripts/install.js) & [restore.js](../scripts/restore.js): Clean-backup verifier, `dist/utils.js` & `dist/preload.js` overlay patcher, SHA-256 manifest manager, and lossless restorer.
 - [check-compat.js](../scripts/check-compat.js): Probes host `app.asar` anchor and `language_server` embedded webview assets against `HOST_DOM_CONTRACTS`.
-- [dev-preview.js](../scripts/dev-preview.js) & `scripts/preview/*`: Loopback (`127.0.0.1`) 1:1 Antigravity v2.35.2 DOM/CSS replica workbench (`host-icons.js`, `host-styles.js`, `host-pane-styles.js`, `host-composer-styles.js`, `host-markup.js`, `mock-data.js`, `client.js`) covering the left project sidebar, rich tool-step & subagent transcripts, double-ring `.surface-composer`, `Overview` side panel, `/btw` & Subagent `SidePanelV2` splits, subscription tiers (`Starter Quota` through `Ultra 20x`), and sanitized sample fixtures (excluded from ASAR packaging).
+- [dev-preview.js](../scripts/dev-preview.js) & `scripts/preview/*`: Loopback (`127.0.0.1`) 1:1 Antigravity v2.36.0 DOM/CSS replica workbench (`host-icons.js`, `host-styles.js`, `host-pane-styles.js`, `host-composer-styles.js`, `host-markup.js`, `mock-data.js`, `client.js`) covering the left project sidebar, rich tool-step & subagent transcripts, double-ring `.surface-composer`, `Overview` side panel, `/btw` & Subagent `SidePanelV2` splits, subscription tiers (`Starter Quota` through `Ultra 20x`), and sanitized sample fixtures (excluded from ASAR packaging).
 
 ---
 
