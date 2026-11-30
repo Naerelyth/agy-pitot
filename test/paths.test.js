@@ -89,7 +89,8 @@ test('paths: getDefaultStateDir handles macOS, Linux XDG, and sudo user resoluti
 });
 
 test('paths: normalizeTargetAsarPath resolves directories, bundles, symlinks, and wrapper scripts', () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-pitot-paths-norm-'));
+  const rawTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-pitot-paths-norm-'));
+  const tmpRoot = fs.realpathSync(rawTmp);
   try {
     // 1. Linux extracted tarball directory
     const tarballDir = path.join(tmpRoot, 'antigravity-tarball');
@@ -103,6 +104,11 @@ test('paths: normalizeTargetAsarPath resolves directories, bundles, symlinks, an
     assert.equal(paths.normalizeTargetAsarPath(tarballDir, { platform: 'linux' }), tarballAsar);
     assert.equal(paths.normalizeTargetAsarPath(path.join(tarballDir, 'resources'), { platform: 'linux' }), tarballAsar);
     assert.equal(paths.normalizeTargetAsarPath(tarballBin, { platform: 'linux' }), tarballAsar);
+
+    // Ancestor directory symlink (mirrors macOS /var -> /private/var and versioned /opt symlinks)
+    const aliasParent = path.join(tmpRoot, 'alias-parent');
+    fs.symlinkSync(tarballDir, aliasParent);
+    assert.equal(paths.normalizeTargetAsarPath(path.join(aliasParent, 'antigravity'), { platform: 'linux' }), tarballAsar);
 
     // 2. Symlink in ~/.local/bin -> tarball/antigravity
     const binDir = path.join(tmpRoot, 'bin');
@@ -151,7 +157,7 @@ test('paths: parseDesktopExecTarget handles quoted paths, env prefixes, and fiel
 });
 
 test('paths: discoverLinuxTargetAsar follows manifest > PATH > .desktop > candidates precedence', () => {
-  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'agy-pitot-paths-disc-'));
+  const tmpRoot = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agy-pitot-paths-disc-')));
   try {
     const stateDir = path.join(tmpRoot, 'state');
     const pathBinDir = path.join(tmpRoot, 'path-bin');

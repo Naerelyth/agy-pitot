@@ -251,11 +251,15 @@ test('restore: refuses cross-target restore, detects host upgrade, and allows --
     const inst = install({ targetAsar, stateDir });
     assert.equal(inst.ok, true);
 
-    // 1. Cross-target mismatch rejected
+    // 1. Cross-target mismatch rejected, while symlink alias to same target is accepted
     assert.throws(
       () => restore({ targetAsar: otherAsar, stateDir }),
       /refusing cross-target restore/
     );
+    const symlinkAlias = path.join(tmpRoot, 'alias-app.asar');
+    fs.symlinkSync(targetAsar, symlinkAlias);
+    const dryAlias = restore({ targetAsar: symlinkAlias, stateDir, dryRun: true });
+    assert.equal(dryAlias.ok, true);
 
     // 2. Host upgrade (clean modified ASAR without agy-pitot markers) rejected without --force
     const upgradedFiles = makeOfficialFiles();

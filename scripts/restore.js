@@ -11,6 +11,17 @@ const {
 const asarLib = require('./asar-lib');
 const { UTILS_START, assertTargetWritable, parseCliArgs } = require('./install');
 
+function isSameTargetPath(a, b) {
+  const resolvedA = path.resolve(a);
+  const resolvedB = path.resolve(b);
+  if (resolvedA === resolvedB) return true;
+  try {
+    return fs.realpathSync(resolvedA) === fs.realpathSync(resolvedB);
+  } catch {
+    return false;
+  }
+}
+
 function restore(options = {}) {
   const platform = options.platform || process.platform;
   const sudoOwner = options.sudoInfo !== undefined ? options.sudoInfo : resolveSudoUserInfo({ platform });
@@ -28,7 +39,7 @@ function restore(options = {}) {
   if (!targetAsar || !fs.existsSync(targetAsar)) {
     throw new Error(`Target app.asar not found: ${targetAsar}`);
   }
-  if (manifest.targetAsar && path.resolve(manifest.targetAsar) !== targetAsar) {
+  if (manifest.targetAsar && !isSameTargetPath(manifest.targetAsar, targetAsar)) {
     throw new Error(`Target mismatch (${targetAsar} !== ${manifest.targetAsar}); refusing cross-target restore.`);
   }
 
