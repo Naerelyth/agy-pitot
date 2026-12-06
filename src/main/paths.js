@@ -472,6 +472,21 @@ function getDefaultDataDir(options = {}) {
   return path.join(homedir, '.gemini', 'antigravity');
 }
 
+function readHostContextIndicatorSetting(options = {}) {
+  const existsSync = options.existsSync || fs.existsSync;
+  const readFileSync = options.readFileSync || fs.readFileSync;
+  const homedir = options.homedir || os.homedir();
+  const configPath = options.configPath || path.join(homedir, '.gemini', 'config', 'config.json');
+  try {
+    if (!configPath || !existsSync(configPath)) return null;
+    const parsed = JSON.parse(readFileSync(configPath, 'utf8'));
+    const val = parsed?.userSettings?.contextUsageIndicatorEnabled;
+    return typeof val === 'boolean' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   MACOS_DEFAULT_TARGET_ASAR,
   LINUX_DEFAULT_TARGET_ASAR,
@@ -480,6 +495,7 @@ module.exports = {
   resolveSudoUserInfo,
   getDefaultStateDir,
   getDefaultDataDir,
+  readHostContextIndicatorSetting,
   resolveAsarFromExecutable,
   normalizeTargetAsarPath,
   parseDesktopExecTarget,

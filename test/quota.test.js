@@ -292,4 +292,9 @@ test('quota: live LoadCodeAssist tier supersedes stale UserStatus.userTier acros
   assert.equal(enterpriseStd.tier, 'team');
   assert.equal(enterpriseStd.planBadge, 'Team');
   assert.equal(enterpriseStd.planFullName, 'Gemini Enterprise');
+
+  // v2.38.0 collapsed Orchestrator trigger hints route to appropriate pools
+  assert.equal(quota.resolveQuotaPoolKey('Orchestrator Default (Gemini Pro)'), 'gemini_main');
+  assert.equal(quota.resolveQuotaPoolKey('Orchestrator'), 'gemini_main');
+  assert.equal(quota.resolveQuotaPoolKey('Orchestrator Claude Opus 5.5'), 'claude_3p');
 });

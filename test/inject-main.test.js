@@ -232,3 +232,34 @@ test('inject-main: registerIpcHandlers binds before-quit/will-quit flush hook on
   fakeApp.emit('before-quit');
   assert.equal(flushes, 1);
 });
+
+test('inject-main: agy-pitot:ping reports contextUsageIndicatorEnabled for v2.38+ and legacy hosts', async () => {
+  const mf = { url: 'http://127.0.0.1:41234/c/abc' };
+  const senderEvt = { senderFrame: mf, sender: { mainFrame: mf, getURL: () => mf.url } };
+
+  const handlers238 = new Map();
+  injectMain.registerIpcHandlers({
+    ipcMain: { handle: (ch, fn) => handlers238.set(ch, fn) },
+    collector: {},
+    hostVersion: '2.38.0',
+    hostPathsOptions: {
+      existsSync: () => true,
+      readFileSync: () => JSON.stringify({ userSettings: { contextUsageIndicatorEnabled: true } })
+    }
+  });
+  const res238 = await handlers238.get('agy-pitot:ping')(senderEvt, {});
+  assert.equal(res238.ok, true);
+  assert.equal(res238.hostVersion, '2.38.0');
+  assert.equal(res238.contextUsageIndicatorEnabled, true);
+
+  const handlersLegacy = new Map();
+  injectMain.registerIpcHandlers({
+    ipcMain: { handle: (ch, fn) => handlersLegacy.set(ch, fn) },
+    collector: {},
+    hostVersion: '2.36.0',
+    hostPathsOptions: { existsSync: () => false }
+  });
+  const resLegacy = await handlersLegacy.get('agy-pitot:ping')(senderEvt, {});
+  assert.equal(resLegacy.ok, true);
+  assert.equal(resLegacy.contextUsageIndicatorEnabled, true);
+});

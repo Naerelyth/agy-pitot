@@ -5489,3 +5489,129 @@ test('composer-cards: Subagents popup promotes Running subagents to the top in s
     bar.dispose();
   }
 });
+
+test('v2.38.0 host takeover: native Context and quota indicator switch gates HUD and suppresses host duplicate', async () => {
+  const { win, doc, rightCluster } = createFakeDom();
+  let storageItems = {};
+  const storageListeners = new Set();
+  win.nativeStorage = {
+    getItems: async () => ({ ...storageItems }),
+    onChanged: (cb) => {
+      storageListeners.add(cb);
+      return () => storageListeners.delete(cb);
+    }
+  };
+
+  // Host built-in indicator button inside rightCluster & Settings switch row
+  const nativeBtn = doc.createElement('button');
+  nativeBtn.setAttribute('data-testid', 'context-usage-indicator');
+  rightCluster.appendChild(nativeBtn);
+
+  const settingsRow = doc.createElement('div');
+  settingsRow.id = 'contextUsageIndicatorEnabled';
+  const settingsSwitch = doc.createElement('button');
+  settingsSwitch.setAttribute('role', 'switch');
+  settingsSwitch.setAttribute('aria-checked', 'false');
+  settingsRow.appendChild(settingsSwitch);
+  doc.body.appendChild(settingsRow);
+
+  let quotaCalls = 0;
+  let sessionCalls = 0;
+  const ctrl = mount.mountController({
+    win,
+    doc,
+    api: {
+      ping: async () => ({ ok: true, hostVersion: '2.38.0', contextUsageIndicatorEnabled: null }),
+      getQuota: async () => {
+        quotaCalls++;
+        return { ok: true, data: { pools: [], summaryRings: {} } };
+      },
+      getToday: async () => ({ ok: true, data: { totalTokens: 0 } }),
+      getSession: async () => {
+        sessionCalls++;
+        return { ok: true, data: { main: { turns: 1, steps: 1, totalTokens: 1000, waterline: { usedTokens: 1000, contextLimit: 100000, ratio: 0.01, percent: 1, level: 'green' } }, totalTokens: 1000, subagentSummary: { runningCount: 0, totalCount: 0, hasRunning: false, items: [] } } };
+      }
+    }
+  });
+
+  try {
+    await new Promise((r) => setTimeout(r, 15));
+
+    // 1. Override stylesheet hides native [data-testid="context-usage-indicator"], while Settings row stays intact
+    const overrideStyle = doc.querySelector('#agy-pitot-host-overrides');
+    assert.ok(overrideStyle);
+    assert.ok(overrideStyle.textContent.includes('[data-testid="context-usage-indicator"]'));
+    assert.equal(overrideStyle.textContent.includes('#contextUsageIndicatorEnabled'), false);
+
+    // 2. While switch is OFF, HUD stays dormant (0 mounted composers/topbar) and isAlive() remains true
+    assert.equal(ctrl.getState().enabled, false);
+    assert.equal(ctrl.getState().paneCount, 0);
+    assert.equal(ctrl.topbar.host.isConnected, false);
+    assert.equal(ctrl.isAlive(), true);
+    assert.equal(quotaCalls, 0);
+    assert.equal(sessionCalls, 0);
+
+    // 3. Toggling the built-in switch ON lets agy-pitot take over immediately
+    storageItems = { contextUsageIndicatorEnabled: 'true' };
+    settingsSwitch.setAttribute('aria-checked', 'true');
+    for (const cb of storageListeners) cb({ contextUsageIndicatorEnabled: 'true' });
+    await new Promise((r) => setTimeout(r, 15));
+
+    assert.equal(ctrl.getState().enabled, true);
+    assert.equal(ctrl.getState().paneCount, 1);
+    assert.equal(ctrl.topbar.host.isConnected, true);
+    assert.ok(quotaCalls >= 1);
+    assert.ok(sessionCalls >= 1);
+
+    // Open a popover, then toggle switch OFF -> closes popover, unmounts HUD cleanly, keeps isAlive() === true
+    ctrl.composer.openCard('session');
+    assert.equal(ctrl.getState().composerOpen, 'session');
+
+    storageItems = { contextUsageIndicatorEnabled: 'false' };
+    settingsSwitch.setAttribute('aria-checked', 'false');
+    for (const cb of storageListeners) cb({ contextUsageIndicatorEnabled: 'false' });
+    await new Promise((r) => setTimeout(r, 15));
+
+    assert.equal(ctrl.getState().enabled, false);
+    assert.equal(ctrl.getState().paneCount, 0);
+    assert.equal(ctrl.getState().composerOpen, null);
+    assert.equal(ctrl.topbar.host.isConnected, false);
+    assert.equal(ctrl.isAlive(), true);
+  } finally {
+    ctrl.dispose();
+  }
+  assert.equal(doc.querySelector('#agy-pitot-host-overrides'), null);
+  assert.equal(storageListeners.size, 0);
+});
+
+test('v2.38.0 split-pane titlebar: prefers global outer right cluster and skips unfocused [data-reveal-on-hover] toolbars', () => {
+  const { win, doc } = createFakeDom();
+  while (doc.body.firstChild) doc.body.removeChild(doc.body.firstChild);
+
+  const splitWrap = doc.createElement('div');
+  splitWrap.setAttribute('data-split-panes', 'true');
+
+  const pane1 = doc.createElement('div');
+  pane1.setAttribute('data-pane-id', 'pane-left');
+  const tb1 = doc.createElement('div');
+  tb1.setAttribute('data-testid', 'pane-titlebar-toolbar');
+  tb1.setAttribute('data-reveal-on-hover', '');
+  const more1 = doc.createElement('button');
+  more1.setAttribute('data-testid', 'titlebar-more-actions');
+  tb1.appendChild(more1);
+  pane1.appendChild(tb1);
+
+  const outerRight = doc.createElement('div');
+  outerRight.className = 'flex items-center gap-1';
+  const auxBtn = doc.createElement('button');
+  auxBtn.setAttribute('data-testid', 'toggle-aux-sidebar');
+  outerRight.appendChild(auxBtn);
+
+  splitWrap.appendChild(pane1);
+  splitWrap.appendChild(outerRight);
+  doc.body.appendChild(splitWrap);
+
+  const anchor = mount.findTopbarAnchor(doc, win);
+  assert.equal(anchor.container, outerRight);
+  assert.equal(anchor.beforeNode, auxBtn);
+});

@@ -226,6 +226,7 @@ function resolveQuotaPoolKey(input) {
     s.includes('hydrogen') ||
     s.includes('flash') ||
     s.includes('gemini') ||
+    s.includes('orchestrator') ||
     /\bm(?:16|71|132|264|298|318|319|320|52[5-8]|530|669)\b/.test(s)
   ) {
     return 'gemini_main';

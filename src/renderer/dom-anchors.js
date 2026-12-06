@@ -15,6 +15,8 @@
   const {
     UUID_RE,
     HOST_DOM_CONTRACTS,
+    CONTEXT_INDICATOR_PREF_KEY,
+    HOST_OVERRIDE_STYLE_ID,
     PANE_BOUNDARY_SELECTOR,
     AUX_PANE_SELECTOR,
     SIDE_QUESTION_SCOPE_SELECTOR,
@@ -24,7 +26,9 @@
     parseActiveConversationFromUrl,
     isComposerHostEl,
     parseContextWindowHint,
-    extractModelHint
+    extractModelHint,
+    parseIndicatorBool,
+    createHostIndicatorGate
   } = hostContracts;
 
   function isGenuineChildRect(rect, parentRect) {
@@ -697,11 +701,26 @@
     for (let cur = el; cur && cur !== doc?.body && cur !== doc?.documentElement; cur = cur.parentElement) {
       if (cur.hidden === true || cur.hasAttribute?.('hidden')) return false;
       if (cur.getAttribute?.('aria-hidden') === 'true') return false;
-      if (cur.style?.display === 'none' || cur.style?.visibility === 'hidden') return false;
+      if (
+        cur.style?.display === 'none' ||
+        cur.style?.visibility === 'hidden' ||
+        cur.style?.opacity === '0' ||
+        cur.style?.pointerEvents === 'none'
+      ) {
+        return false;
+      }
       if (win && typeof win.getComputedStyle === 'function') {
         try {
           const cs = win.getComputedStyle(cur);
-          if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+          if (
+            cs &&
+            (cs.display === 'none' ||
+              cs.visibility === 'hidden' ||
+              cs.opacity === '0' ||
+              cs.pointerEvents === 'none')
+          ) {
+            return false;
+          }
         } catch {}
       }
     }
@@ -721,19 +740,69 @@
     );
   }
 
-  function findFirstVisibleTopbarEl(root, doc, selectors, win) {
+  function findFirstVisibleTopbarEl(root, doc, selectors, win, { skipPaneScoped = false } = {}) {
+    let revealFallback = null;
     for (const sel of selectors) {
       const single = root?.querySelector?.(sel) || null;
       if (!single) continue;
-      if (single.id !== 'agy-pitot-topbar' && isTopbarCandidateVisible(single, doc, win)) return single;
+      const singleOk =
+        single.id !== 'agy-pitot-topbar' &&
+        (!skipPaneScoped || !single.closest?.('[data-pane-id]')) &&
+        isTopbarCandidateVisible(single, doc, win);
+      if (singleOk && !single.closest?.('[data-reveal-on-hover]')) return single;
+      if (singleOk && !revealFallback) revealFallback = single;
       const list = root?.querySelectorAll ? root.querySelectorAll(sel) : null;
       if (list && list.length > 1) {
         for (const el of list) {
-          if (el.id !== 'agy-pitot-topbar' && isTopbarCandidateVisible(el, doc, win)) return el;
+          if (!el || el.id === 'agy-pitot-topbar') continue;
+          if (skipPaneScoped && el.closest?.('[data-pane-id]')) continue;
+          if (!isTopbarCandidateVisible(el, doc, win)) continue;
+          if (el.closest?.('[data-reveal-on-hover]')) {
+            if (!revealFallback) revealFallback = el;
+            continue;
+          }
+          return el;
         }
       }
     }
-    return null;
+    return revealFallback;
+  }
+
+  function resolveFlexRightAnchor(actionEl, doc, titlebarRoot, win) {
+    let hasFlexAncestor = false;
+    for (let p = actionEl.parentElement; p && p !== doc.body && p !== titlebarRoot; p = p.parentElement) {
+      if (isHorizontalFlexContainer(p, win)) {
+        hasFlexAncestor = true;
+        break;
+      }
+    }
+    if (hasFlexAncestor) {
+      let anchor = actionEl;
+      while (
+        anchor &&
+        anchor.parentElement &&
+        anchor.parentElement !== doc.body &&
+        anchor.parentElement !== titlebarRoot &&
+        !isHorizontalFlexContainer(anchor.parentElement, win)
+      ) {
+        anchor = anchor.parentElement;
+      }
+      while (
+        anchor &&
+        anchor.parentElement &&
+        anchor.parentElement.parentElement &&
+        anchor.parentElement.parentElement !== doc.body &&
+        anchor.parentElement.parentElement !== titlebarRoot &&
+        isHorizontalFlexContainer(anchor.parentElement.parentElement, win) &&
+        !hasLeftNavInside(anchor.parentElement.parentElement)
+      ) {
+        anchor = anchor.parentElement;
+      }
+      if (anchor && anchor.parentElement && isHorizontalFlexContainer(anchor.parentElement, win)) {
+        return { container: anchor.parentElement, beforeNode: anchor, placement: 'right' };
+      }
+    }
+    return { container: actionEl.parentElement, beforeNode: actionEl, placement: 'right' };
   }
 
   function findGlobalNavElement(doc, selector, win) {
@@ -744,9 +813,23 @@
     if (!doc || typeof doc.querySelector !== 'function') return null;
 
     const titlebarRoot = doc.querySelector('[class*="@container/titlebar"]') || null;
+    const isSplitPanes = Boolean(doc.querySelector('[data-split-panes="true"]'));
+
+    if (isSplitPanes) {
+      const outerRightEl = findFirstVisibleTopbarEl(
+        doc,
+        doc,
+        ['[data-testid="toggle-maximize-pane"]', '[data-testid="toggle-aux-sidebar"]'],
+        win,
+        { skipPaneScoped: true }
+      );
+      if (outerRightEl && outerRightEl.parentElement) {
+        return resolveFlexRightAnchor(outerRightEl, doc, titlebarRoot, win);
+      }
+    }
 
     // 1. Primary: Persistent outer right-hand status/action shell (`[◎ 88%] ⋮ Open IDE ⊞ ◨`)
-    const paneToolbar = doc.querySelector('[data-testid="pane-titlebar-toolbar"]');
+    const paneToolbar = findFirstVisibleTopbarEl(doc, doc, ['[data-testid="pane-titlebar-toolbar"]'], win);
     if (paneToolbar && paneToolbar.parentElement) {
       const rightShell = paneToolbar.parentElement;
       if (
@@ -777,46 +860,13 @@
     ];
     const actionEl = findFirstVisibleTopbarEl(doc, doc, rightActionSelectors, win);
     if (actionEl && actionEl.parentElement) {
-      let hasFlexAncestor = false;
-      for (let p = actionEl.parentElement; p && p !== doc.body && p !== titlebarRoot; p = p.parentElement) {
-        if (isHorizontalFlexContainer(p, win)) {
-          hasFlexAncestor = true;
-          break;
-        }
-      }
-      if (hasFlexAncestor) {
-        let anchor = actionEl;
-        while (
-          anchor &&
-          anchor.parentElement &&
-          anchor.parentElement !== doc.body &&
-          anchor.parentElement !== titlebarRoot &&
-          !isHorizontalFlexContainer(anchor.parentElement, win)
-        ) {
-          anchor = anchor.parentElement;
-        }
-        while (
-          anchor &&
-          anchor.parentElement &&
-          anchor.parentElement.parentElement &&
-          anchor.parentElement.parentElement !== doc.body &&
-          anchor.parentElement.parentElement !== titlebarRoot &&
-          isHorizontalFlexContainer(anchor.parentElement.parentElement, win) &&
-          !hasLeftNavInside(anchor.parentElement.parentElement)
-        ) {
-          anchor = anchor.parentElement;
-        }
-        if (anchor && anchor.parentElement && isHorizontalFlexContainer(anchor.parentElement, win)) {
-          return { container: anchor.parentElement, beforeNode: anchor, placement: 'right' };
-        }
-      }
-      return { container: actionEl.parentElement, beforeNode: actionEl, placement: 'right' };
+      return resolveFlexRightAnchor(actionEl, doc, titlebarRoot, win);
     }
 
     // 2. Fallback: Titlebar right-end container (survives empty home screen when action buttons are hidden)
     for (const barSel of ['[data-testid="pane-titlebar-toolbar"]', '[class*="@container/titlebar"]']) {
-      const bar = doc.querySelector(barSel);
-      if (!bar || !isTopbarCandidateVisible(bar, doc, win)) continue;
+      const bar = findFirstVisibleTopbarEl(doc, doc, [barSel], win);
+      if (!bar) continue;
       const hostChildren = Array.from(bar.children || []).filter((c) => c.id !== 'agy-pitot-topbar');
       const rightGroup = hostChildren.length > 1 ? hostChildren[hostChildren.length - 1] : null;
       if (rightGroup && isTopbarCandidateVisible(rightGroup, doc, win)) {
@@ -827,6 +877,15 @@
         return { container: rightGroup, beforeNode: firstInRight, placement: 'right' };
       }
       if (barSel.includes('toolbar')) {
+        if (
+          hostChildren.length === 1 &&
+          String(hostChildren[0].tagName || '').toUpperCase() === 'DIV' &&
+          isHorizontalFlexContainer(hostChildren[0], win) &&
+          isTopbarCandidateVisible(hostChildren[0], doc, win)
+        ) {
+          const firstInInner = findFirstVisibleTopbarEl(hostChildren[0], doc, ['button'], win);
+          return { container: hostChildren[0], beforeNode: firstInInner, placement: 'right' };
+        }
         const firstBtn = findFirstVisibleTopbarEl(bar, doc, ['button'], win);
         return { container: bar, beforeNode: firstBtn, placement: 'right' };
       }
@@ -877,11 +936,15 @@
   return {
     UUID_RE,
     HOST_DOM_CONTRACTS,
+    CONTEXT_INDICATOR_PREF_KEY,
+    HOST_OVERRIDE_STYLE_ID,
     parseConversationIdsFromUrl,
     parseActiveConversationFromUrl,
     isComposerHostEl,
     parseContextWindowHint,
     extractModelHint,
+    parseIndicatorBool,
+    createHostIndicatorGate,
     computeComposerLayout,
     findComposerAnchors,
     resolvePaneConversationId,

@@ -275,3 +275,40 @@ test('paths: getDefaultDataDir honors ANTIGRAVITY_APP_DATA_DIR with home fallbac
     path.join('/home/moon', '.gemini', 'antigravity')
   );
 });
+
+test('paths: readHostContextIndicatorSetting reads ~/.gemini/config/config.json safely read-only', () => {
+  assert.equal(
+    paths.readHostContextIndicatorSetting({
+      existsSync: () => true,
+      readFileSync: () => JSON.stringify({ userSettings: { contextUsageIndicatorEnabled: true } })
+    }),
+    true
+  );
+  assert.equal(
+    paths.readHostContextIndicatorSetting({
+      existsSync: () => true,
+      readFileSync: () => JSON.stringify({ userSettings: { contextUsageIndicatorEnabled: false } })
+    }),
+    false
+  );
+  assert.equal(
+    paths.readHostContextIndicatorSetting({
+      existsSync: () => true,
+      readFileSync: () => JSON.stringify({ userSettings: { conversationWidth: 'CONVERSATION_WIDTH_WIDE' } })
+    }),
+    null
+  );
+  assert.equal(
+    paths.readHostContextIndicatorSetting({
+      existsSync: () => false
+    }),
+    null
+  );
+  assert.equal(
+    paths.readHostContextIndicatorSetting({
+      existsSync: () => true,
+      readFileSync: () => '{corrupt-json'
+    }),
+    null
+  );
+});

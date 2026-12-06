@@ -37,6 +37,7 @@
     parseConversationIdsFromUrl,
     parseActiveConversationFromUrl,
     parseContextWindowHint,
+    createHostIndicatorGate,
     computeComposerLayout,
     findComposerAnchors,
     resolvePaneConversationId,
@@ -105,6 +106,40 @@
     let currentPaletteKey = themeState.paletteKey;
 
     let topbar = null;
+    const indicatorGate = createHostIndicatorGate({
+      win,
+      doc,
+      api,
+      onChange: (nextEnabled) => {
+        if (disposed) return;
+        if (!nextEnabled) {
+          teardownHudDom();
+          return;
+        }
+        syncAll(null, { forceRefreshAll: true });
+        void refreshQuota(false);
+        void refreshToday();
+      }
+    });
+
+    function teardownHudDom() {
+      closeAllComposers(null);
+      topbar?.close();
+      for (const el of observedFooters) {
+        try { footerResizeObserver?.unobserve?.(el); } catch {}
+      }
+      observedFooters.clear();
+      for (const badge of timelineBadges.values()) badge.dispose();
+      timelineBadges.clear();
+      for (const entry of paneEntries.values()) {
+        entry.disposed = true;
+        clearEntryZeroRetry(entry);
+        entry.composer.dispose();
+      }
+      paneEntries.clear();
+      activePaneKey = null;
+      topbar?.host?.remove?.();
+    }
 
     function syncTimelineBadges() {
       if (disposed || typeof doc.querySelectorAll !== 'function') return;
@@ -259,29 +294,14 @@
           const seq = ++entry.contextReqSeq;
           composer.updateContext(null, { loading: true, error: null, reset: true });
           void api
-            .getContext({
-              conversationId: reqConvId,
-              contextLimitHint: entry.contextLimitHint
-            })
+            .getContext({ conversationId: reqConvId, contextLimitHint: entry.contextLimitHint })
             .then((res) => {
-              if (
-                disposed ||
-                entry.disposed ||
-                reqConvId !== entry.conversationId ||
-                seq !== entry.contextReqSeq
-              ) {
-                return;
-              }
+              if (disposed || entry.disposed || reqConvId !== entry.conversationId || seq !== entry.contextReqSeq) return;
               if (res && res.ok) composer.updateContext(res.data, { loading: false, error: null });
               else composer.updateContext(null, { loading: false, error: res?.error || 'Unavailable' });
             })
             .catch((err) => {
-              if (
-                !disposed &&
-                !entry.disposed &&
-                reqConvId === entry.conversationId &&
-                seq === entry.contextReqSeq
-              ) {
+              if (!disposed && !entry.disposed && reqConvId === entry.conversationId && seq === entry.contextReqSeq) {
                 composer.updateContext(null, { loading: false, error: err?.message || 'Error' });
               }
             });
@@ -398,7 +418,7 @@
     }
 
     async function refreshQuota(force = false, { silent = false, manual = false, freshProfile = false } = {}) {
-      if (disposed || !api?.getQuota) return;
+      if (disposed || !indicatorGate.isEnabled() || !api?.getQuota) return;
       if (force && !silent) topbar.updateQuota(null, { loading: true, error: null });
       try {
         const res = await api.getQuota({ force, manual, freshProfile, currentModel: activeModelHint });
@@ -411,7 +431,7 @@
     }
 
     async function refreshToday() {
-      if (disposed || !api?.getToday) return;
+      if (disposed || !indicatorGate.isEnabled() || !api?.getToday) return;
       try {
         const res = await api.getToday();
         if (!disposed && res && res.ok) topbar.updateToday(res.data);
@@ -512,7 +532,7 @@
     }
 
     function syncAll(prefetchedAnchors = null, { forceRefreshAll = false } = {}) {
-      if (disposed) return false;
+      if (disposed || !indicatorGate.isEnabled()) return false;
       const href = win?.location?.href || '';
       const hrefChanged = href !== lastCheckedHref;
       lastCheckedHref = href;
@@ -691,28 +711,24 @@
     }
 
     const onDocKeyDown = (e) => {
+      if (!indicatorGate.isEnabled()) return;
       if (e?.key === 'Escape') {
         closeAllComposers(null);
         topbar.close();
         scheduleInteractionSync();
         return;
       }
-      if (
-        e?.key === 'Enter' &&
-        !e.shiftKey &&
-        !e.altKey &&
-        !e.isComposing &&
-        e.target?.closest?.('[data-testid="agent-input-box"]')
-      ) {
+      if (e?.key === 'Enter' && !e.shiftKey && !e.altKey && !e.isComposing && e.target?.closest?.('[data-testid="agent-input-box"]')) {
         markPromptSubmittedForTarget(e.target);
       }
     };
     const onDocMouseDown = () => {
+      if (!indicatorGate.isEnabled()) return;
       closeAllComposers(null);
       topbar.close();
     };
     const onDocFocusIn = (e) => {
-      if (e?.target?.closest?.('[role="dialog"], [aria-modal="true"]')) {
+      if (indicatorGate.isEnabled() && e?.target?.closest?.('[role="dialog"], [aria-modal="true"]')) {
         closeAllComposers(null);
         topbar.close();
       }
@@ -720,6 +736,7 @@
     const PANE_EVENT_SELECTOR =
       '[data-pane-id], [data-aux-pane-open], [data-side-panel-open], [data-side-panel-composer], [data-testid^="side-question-"], [data-testid="agent-input-box"] button, [data-sidebar-row-id], [data-testid="model-selector-trigger"], [data-testid="subagent-node"], [data-testid="subagent-tab-open-full-view"], [role="tab"], [role="menuitem"], [role="option"], [role="listbox"], a[href]';
     const onPaneEvent = (e) => {
+      if (!indicatorGate.isEnabled()) return;
       const target = e?.target;
       if (target?.closest?.(PANE_EVENT_SELECTOR)) {
         const inputBtn = target.closest?.('[data-testid="agent-input-box"] button');
@@ -771,13 +788,10 @@
 
     const observedFooters = new Set();
     let footerResizeObserver = null;
-    const ResizeObsCtor =
-      win?.ResizeObserver || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
+    const ResizeObsCtor = win?.ResizeObserver || (typeof ResizeObserver === 'function' ? ResizeObserver : null);
     if (ResizeObsCtor) {
       try {
-        footerResizeObserver = new ResizeObsCtor(() => {
-          if (!disposed) onResize();
-        });
+        footerResizeObserver = new ResizeObsCtor(() => { if (!disposed) onResize(); });
       } catch {
         footerResizeObserver = null;
       }
@@ -804,17 +818,7 @@
         });
         const obsOpts = {
           attributes: true,
-          attributeFilter: [
-            'class',
-            'data-theme',
-            'data-color-scheme',
-            'data-mode',
-            'data-agy-theme',
-            'data-agy-font',
-            'data-font',
-            'data-font-family',
-            'data-ui-font'
-          ]
+          attributeFilter: ['class', 'data-theme', 'data-color-scheme', 'data-mode', 'data-agy-theme', 'data-agy-font', 'data-font', 'data-font-family', 'data-ui-font']
         };
         if (doc.documentElement) themeObserver.observe(doc.documentElement, obsOpts);
         if (doc.body) themeObserver.observe(doc.body, obsOpts);
@@ -831,7 +835,7 @@
       }
     };
     function prefetchConversation(convId) {
-      if (disposed || !convId || !UUID_RE.test(convId) || !api?.getSession) return;
+      if (disposed || !indicatorGate.isEnabled() || !convId || !UUID_RE.test(convId) || !api?.getSession) return;
       if (prefetchInFlight.has(convId) || sessionCache.has(convId)) return;
       prefetchInFlight.add(convId);
       void api
@@ -924,16 +928,18 @@
     win?.addEventListener?.('focus', onWinFocus);
     win?.addEventListener?.('resize', onResize);
 
-    syncAll(initialAnchors, { forceRefreshAll: true });
-    void refreshQuota(false);
-    void refreshToday();
+    if (indicatorGate.isEnabled()) {
+      syncAll(initialAnchors, { forceRefreshAll: true });
+      void refreshQuota(false);
+      void refreshToday();
+    }
 
     const quotaTimer = setInterval(() => {
-      if (!doc.hidden) void refreshQuota(false);
+      if (!disposed && indicatorGate.isEnabled() && !doc.hidden) void refreshQuota(false);
     }, QUOTA_REFRESH_MS);
 
     const sessionTimer = setInterval(() => {
-      if (disposed || doc.hidden || isComposing || isScrolling) return;
+      if (disposed || !indicatorGate.isEnabled() || doc.hidden || isComposing || isScrolling) return;
       const nowMs = Date.now();
       for (const entry of paneEntries.values()) {
         if (!entry.conversationId) continue;
@@ -961,7 +967,7 @@
     }, SESSION_TICK_MS);
 
     const livenessTimer = setInterval(() => {
-      if (disposed || doc.hidden || isComposing || isScrolling) return;
+      if (disposed || !indicatorGate.isEnabled() || doc.hidden || isComposing || isScrolling) return;
       handleLocationOrFocusChange();
     }, LIVENESS_CHECK_MS);
 
@@ -1020,16 +1026,10 @@
       win?.removeEventListener?.('popstate', handleLocationOrFocusChange);
       win?.removeEventListener?.('focus', onWinFocus);
       win?.removeEventListener?.('resize', onResize);
-      for (const badge of timelineBadges.values()) badge.dispose();
-      timelineBadges.clear();
+      teardownHudDom();
+      indicatorGate.dispose();
       prefetchInFlight.clear();
       lastObservedRunningByConv.clear();
-      for (const entry of paneEntries.values()) {
-        entry.disposed = true;
-        clearEntryZeroRetry(entry);
-        entry.composer.dispose();
-      }
-      paneEntries.clear();
       topbar.dispose();
     }
 
@@ -1042,15 +1042,17 @@
 
     const controller = {
       version: '0.1.0',
-      isAlive: () => !disposed && Boolean(topbar?.host?.isConnected),
+      isAlive: () => !disposed && (!indicatorGate.isEnabled() || Boolean(topbar?.host?.isConnected)),
       dispose,
       refreshNow: () => {
+        if (!indicatorGate.isEnabled()) return;
         syncAll(null, { forceRefreshAll: true });
         void refreshQuota(true);
         void refreshToday();
       },
       getState: () => ({
         disposed,
+        enabled: indicatorGate.isEnabled(),
         theme: currentTheme,
         activeConversationId,
         activePaneKey,

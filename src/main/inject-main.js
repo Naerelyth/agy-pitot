@@ -10,6 +10,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { readHostContextIndicatorSetting } = require('./paths');
 const { normalizeLoopbackOrigin } = require('./rpc-client');
 const { createCollector } = require('./collector');
 
@@ -159,6 +160,14 @@ function buildRendererBundle(options = {}) {
   return bundle;
 }
 
+function isHostBefore238(versionStr) {
+  const m = typeof versionStr === 'string' ? versionStr.trim().match(/^(\d+)\.(\d+)/) : null;
+  if (!m) return false;
+  const maj = Number(m[1]);
+  const min = Number(m[2]);
+  return maj < 2 || (maj === 2 && min < 38);
+}
+
 function registerIpcHandlers(options = {}) {
   let ipcMain = options.ipcMain || null;
   if (!ipcMain) {
@@ -171,7 +180,13 @@ function registerIpcHandlers(options = {}) {
   registeredIpcMains.add(ipcMain);
 
   const collector = options.collector || getDefaultCollector();
-  bindAppQuitFlush(collector, options.app || null);
+  let electronApp = options.app || null;
+  if (!electronApp) {
+    try {
+      electronApp = require('electron').app;
+    } catch {}
+  }
+  bindAppQuitFlush(collector, electronApp);
 
   const guardAndRun = (handler) => async (event, payload) => {
     const url = isLocalMainFrameSender(event);
@@ -185,7 +200,21 @@ function registerIpcHandlers(options = {}) {
     }
   };
 
-  ipcMain.handle('agy-pitot:ping', guardAndRun(async ({ origin }) => ({ ok: true, origin })));
+  ipcMain.handle(
+    'agy-pitot:ping',
+    guardAndRun(async ({ origin }) => {
+      let hostVersion = options.hostVersion || null;
+      if (!hostVersion) {
+        try {
+          hostVersion = electronApp?.getVersion?.() || null;
+        } catch {}
+      }
+      const contextUsageIndicatorEnabled = isHostBefore238(hostVersion)
+        ? true
+        : readHostContextIndicatorSetting(options.hostPathsOptions);
+      return { ok: true, origin, hostVersion, contextUsageIndicatorEnabled };
+    })
+  );
 
   ipcMain.handle(
     'agy-pitot:get-session',

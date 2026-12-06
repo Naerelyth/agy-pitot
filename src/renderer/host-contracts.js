@@ -90,8 +90,21 @@
       tokens: Object.freeze(['surface-composer-card', 'surface-glass']),
       sinceHostVersion: '2.0.0',
       description: 'Theme surface class tokens for popover glass & card matching'
+    }),
+    Object.freeze({
+      id: 'native_context_quota_indicator',
+      tier: 'major',
+      anyOf: false,
+      tokens: Object.freeze(['context-usage-indicator', 'contextUsageIndicatorEnabled']),
+      sinceHostVersion: '2.38.0',
+      description: 'Native context & quota indicator toggle and composer trigger superseded by agy-pitot'
     })
   ]);
+
+  const CONTEXT_INDICATOR_PREF_KEY = 'contextUsageIndicatorEnabled';
+  const HOST_OVERRIDE_STYLE_ID = 'agy-pitot-host-overrides';
+  const HOST_OVERRIDE_CSS =
+    '[data-testid="context-usage-indicator"],[data-testid="context-usage-panel"]{display:none!important;pointer-events:none!important;}';
 
   const PANE_BOUNDARY_SELECTOR =
     'aside, [role="tabpanel"], [data-aux-pane-open], [data-side-panel-open="true"], [data-testid="side-question-tab-content"], [data-pane-id]';
@@ -164,9 +177,127 @@
     return stripModelContextWindowSuffix(trigger.textContent) || null;
   }
 
+  function parseIndicatorBool(val) {
+    if (typeof val === 'boolean') return val;
+    if (typeof val === 'string') {
+      const s = val.trim().toLowerCase();
+      if (s === 'true' || s === '1') return true;
+      if (s === 'false' || s === '0') return false;
+    }
+    return null;
+  }
+
+  function readDomSwitchState(doc) {
+    const row = doc?.getElementById?.(CONTEXT_INDICATOR_PREF_KEY) || doc?.querySelector?.(`#${CONTEXT_INDICATOR_PREF_KEY}`);
+    const sw = row?.querySelector?.('[role="switch"]');
+    return sw ? parseIndicatorBool(sw.getAttribute?.('aria-checked')) : null;
+  }
+
+  function installHostOverrideStyle(doc) {
+    if (!doc || typeof doc.createElement !== 'function') return () => {};
+    let el = doc.getElementById?.(HOST_OVERRIDE_STYLE_ID) || doc.querySelector?.(`#${HOST_OVERRIDE_STYLE_ID}`);
+    if (!el) {
+      el = doc.createElement('style');
+      el.id = HOST_OVERRIDE_STYLE_ID;
+      (doc.head || doc.documentElement || doc.body)?.appendChild?.(el);
+    }
+    el.textContent = HOST_OVERRIDE_CSS;
+    return () => { try { el?.remove?.(); } catch {} };
+  }
+
+  function createHostIndicatorGate({ win = null, doc = null, api = null, onChange = null } = {}) {
+    let disposed = false;
+    let sawLiveUpdate = false;
+    const timers = new Set();
+    const removeStyle = installHostOverrideStyle(doc);
+    const bridge = win?.nativeStorage && typeof win.nativeStorage.getItems === 'function' ? win.nativeStorage : null;
+    let localVal = null;
+    try { localVal = parseIndicatorBool(win?.localStorage?.getItem?.(CONTEXT_INDICATOR_PREF_KEY)); } catch {}
+    const initDom = readDomSwitchState(doc);
+    let enabled =
+      initDom !== null
+        ? initDom
+        : localVal !== null
+          ? localVal
+          : doc?.querySelector?.('[data-testid="context-usage-indicator"]')
+            ? true
+            : !bridge;
+
+    const setEnabled = (next) => {
+      const b = Boolean(next);
+      if (!disposed && b !== enabled) {
+        enabled = b;
+        onChange?.(enabled);
+      }
+    };
+
+    const unsubNative = bridge?.onChanged?.((changes) => {
+      if (!disposed && changes && Object.prototype.hasOwnProperty.call(changes, CONTEXT_INDICATOR_PREF_KEY)) {
+        sawLiveUpdate = true;
+        setEnabled(parseIndicatorBool(changes[CONTEXT_INDICATOR_PREF_KEY]) === true);
+      }
+    });
+
+    const onStorage = (e) => {
+      if (disposed || (e?.key && e.key !== CONTEXT_INDICATOR_PREF_KEY)) return;
+      try {
+        const v = parseIndicatorBool(win?.localStorage?.getItem?.(CONTEXT_INDICATOR_PREF_KEY));
+        if (v !== null) { sawLiveUpdate = true; setEnabled(v); }
+      } catch {}
+    };
+    win?.addEventListener?.('storage', onStorage);
+
+    const onDocClick = (e) => {
+      if (disposed || !e?.target?.closest?.(`#${CONTEXT_INDICATOR_PREF_KEY}`)) return;
+      const sync = () => {
+        if (disposed) return;
+        const v = readDomSwitchState(doc);
+        if (v !== null) { sawLiveUpdate = true; setEnabled(v); }
+      };
+      Promise.resolve().then(sync);
+      const t = setTimeout(() => { timers.delete(t); sync(); }, 40);
+      timers.add(t);
+    };
+    doc?.addEventListener?.('click', onDocClick, true);
+
+    if (bridge || typeof api?.ping === 'function') {
+      Promise.all([
+        bridge ? Promise.resolve().then(() => bridge.getItems()).catch(() => null) : null,
+        typeof api?.ping === 'function' ? Promise.resolve().then(() => api.ping()).catch(() => null) : null
+      ]).then(([items, pingRes]) => {
+        if (disposed || sawLiveUpdate) return;
+        const domVal = readDomSwitchState(doc);
+        const cfgVal = parseIndicatorBool(pingRes?.contextUsageIndicatorEnabled);
+        const stVal = items && Object.prototype.hasOwnProperty.call(items, CONTEXT_INDICATOR_PREF_KEY)
+          ? parseIndicatorBool(items[CONTEXT_INDICATOR_PREF_KEY])
+          : null;
+        if (domVal !== null) setEnabled(domVal);
+        else if (cfgVal !== null) setEnabled(cfgVal);
+        else if (stVal !== null) setEnabled(stVal);
+        else if (bridge) setEnabled(Boolean(doc?.querySelector?.('[data-testid="context-usage-indicator"]')));
+      });
+    }
+
+    return {
+      isEnabled: () => enabled,
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        for (const t of timers) clearTimeout(t);
+        timers.clear();
+        try { unsubNative?.(); } catch {}
+        win?.removeEventListener?.('storage', onStorage);
+        doc?.removeEventListener?.('click', onDocClick, true);
+        removeStyle();
+      }
+    };
+  }
+
   return {
     UUID_RE,
     HOST_DOM_CONTRACTS,
+    CONTEXT_INDICATOR_PREF_KEY,
+    HOST_OVERRIDE_STYLE_ID,
     PANE_BOUNDARY_SELECTOR,
     AUX_PANE_SELECTOR,
     SIDE_QUESTION_SCOPE_SELECTOR,
@@ -176,6 +307,8 @@
     parseActiveConversationFromUrl,
     isComposerHostEl,
     parseContextWindowHint,
-    extractModelHint
+    extractModelHint,
+    parseIndicatorBool,
+    createHostIndicatorGate
   };
 });
