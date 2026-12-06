@@ -14,7 +14,7 @@ Shadow DOM 双区状态栏 · 零第三方运行时依赖 · 自动跟随宿主�
 
 <p>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-475569?style=flat-square" alt="支持平台: macOS | Linux" />
-  <img src="https://img.shields.io/badge/Antigravity-v2.36%2B-3186ff?style=flat-square" alt="Antigravity v2.36+" />
+  <img src="https://img.shields.io/badge/Antigravity-v2.38%2B-3186ff?style=flat-square" alt="Antigravity v2.38+" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-16a34a?style=flat-square" alt="Node.js >= 22.13.0" />
   <img src="https://img.shields.io/badge/dependencies-0-2563eb?style=flat-square" alt="零第三方运行时依赖" />
   <a href="https://github.com/Naerelyth/agy-pitot/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/Naerelyth/agy-pitot/test.yml?branch=main&style=flat-square&label=tests" alt="测试状态" /></a>
@@ -71,7 +71,7 @@ Shadow DOM 双区状态栏 · 零第三方运行时依赖 · 自动跟随宿主�
   <tr>
     <td width="50%" valign="top">
       <img src="assets/screenshots/card-subagents.png" width="100%" alt="Subagents 弹窗：展开子代理后展示与 Session 一致的 Tokens &amp; Cache 比例条、Cache/Input/Output 与 Speed/TTFT/Active Time" />
-      <p>列出运行中与已完成的子代理和工作流任务；点击任一条目可就地展开与 <code>Session</code> 相同结构的缓存、<code>Thinking</code> 用量及速率/首字耗时卡片，并可跳转至主对话对应的任务节点。</p>
+      <p>列出运行中与已完成的子代理和工作流任务（运行中的任务自动置顶）；点击任一条目可就地展开与 <code>Session</code> 相同结构的缓存、<code>Thinking</code> 用量及速率/首字耗时卡片，并可跳转至主对话对应的任务节点。</p>
     </td>
     <td width="50%" valign="top">
       <img src="assets/screenshots/card-usage-dark.png" width="100%" alt="顶栏 Usage 标签页：总账与命中率、Today/Daily Avg/Per Chat 三列均值、30 天柱状图、Models 真实占比与 Top Sessions" />
@@ -140,7 +140,7 @@ Shadow DOM 双区状态栏 · 零第三方运行时依赖 · 自动跟随宿主�
 ### 环境要求
 
 - **操作系统**：macOS 或 Linux（仅限 Antigravity 桌面客户端，不支持 Windows）
-- **宿主版本**：Antigravity 2.0 Desktop（已在 `v2.36.0` 验证通过）
+- **宿主版本**：Antigravity 2.0 Desktop（已在 `v2.38.0` 验证通过）
 - **运行环境**：Node.js `>= 22.13.0`（直接使用内置 `node:sqlite`，无需执行 `npm install`）
 
 ### 方式一：交给 Antigravity 自动安装
@@ -178,7 +178,7 @@ Shadow DOM 双区状态栏 · 零第三方运行时依赖 · 自动跟随宿主�
      # 或显式指定目标目录：--target "/opt/antigravity"
      ```
 
-3. **手动重启 Antigravity**：完全退出客户端（macOS 按 `Cmd+Q`，Linux 关闭全部窗口并退出主进程）后重新打开，请勿在活跃对话中强杀客户端进程。
+3. **手动重启 Antigravity 并开启内置显示开关**：完全退出客户端（macOS 按 `Cmd+Q`，Linux 关闭全部窗口并退出主进程）后重新打开，请勿在活跃对话中强杀客户端进程。在 Antigravity `v2.38+` 中，前往 **Settings → Appearance → Advanced Settings → Context and quota indicator** 打开开关，即可由 `agy-pitot` 取代内置指示器并接管显示。
 
 <details>
 <summary><strong>安装参数、环境变量与系统签名说明</strong></summary>

@@ -14,7 +14,7 @@ Shadow DOM dual-zone status bars · Zero runtime dependencies · Live Dark and D
 
 <p>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-475569?style=flat-square" alt="Platform: macOS | Linux" />
-  <img src="https://img.shields.io/badge/Antigravity-v2.36%2B-3186ff?style=flat-square" alt="Antigravity v2.36+" />
+  <img src="https://img.shields.io/badge/Antigravity-v2.38%2B-3186ff?style=flat-square" alt="Antigravity v2.38+" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-16a34a?style=flat-square" alt="Node.js >= 22.13.0" />
   <img src="https://img.shields.io/badge/dependencies-0-2563eb?style=flat-square" alt="Zero runtime dependencies" />
   <a href="https://github.com/Naerelyth/agy-pitot/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/Naerelyth/agy-pitot/test.yml?branch=main&style=flat-square&label=tests" alt="Tests" /></a>
@@ -71,7 +71,7 @@ Shadow DOM dual-zone status bars · Zero runtime dependencies · Live Dark and D
   <tr>
     <td width="50%" valign="top">
       <img src="assets/screenshots/card-subagents.png" width="100%" alt="Subagents popover expanded to match Session layout with Tokens and Cache bar, Cache/Input/Output columns, and Speed/TTFT/Active Time cards" />
-      <p>Lists running and completed child subagents or workflow tasks. Clicking any item expands the same <code>Tokens &amp; Cache</code>, <code>Thinking</code>, and <code>Speed</code> / <code>TTFT</code> / <code>Active Time</code> layout used in <code>Session</code>, with a jump link to the timeline row.</p>
+      <p>Lists running and completed child subagents or workflow tasks (promoting active <code>Running</code> tasks to the top). Clicking any item expands the same <code>Tokens &amp; Cache</code>, <code>Thinking</code>, and <code>Speed</code> / <code>TTFT</code> / <code>Active Time</code> layout used in <code>Session</code>, with a jump link to the timeline row.</p>
     </td>
     <td width="50%" valign="top">
       <img src="assets/screenshots/card-usage-dark.png" width="100%" alt="Topbar Usage tab showing Hero Ledger, Today/Daily Avg/Per Chat strip, 30-day Daily Activity column chart, model share bars, and Top Sessions" />
@@ -140,7 +140,7 @@ Shadow DOM dual-zone status bars · Zero runtime dependencies · Live Dark and D
 ### Requirements
 
 - **OS**: macOS or Linux (Antigravity Desktop only; Windows is not supported)
-- **Host**: Antigravity 2.0 Desktop (verified against `v2.36.0`)
+- **Host**: Antigravity 2.0 Desktop (verified against `v2.38.0`)
 - **Runtime**: Node.js `>= 22.13.0` (uses built-in `node:sqlite`; no `npm install` needed)
 
 ### Option 1: Ask Antigravity to install it
@@ -178,7 +178,7 @@ Install agy-pitot from https://github.com/Naerelyth/agy-pitot: clone the repo, r
      # Or pass --target "/opt/antigravity" explicitly
      ```
 
-3. **Restart Antigravity manually**: Quit Antigravity (`Cmd+Q` on macOS, or close all windows and exit on Linux) and reopen it. Do not force-kill the running app from inside an active agent session.
+3. **Restart Antigravity manually and enable the HUD switch**: Quit Antigravity (`Cmd+Q` on macOS, or close all windows and exit on Linux) and reopen it (do not force-kill the running app from inside an active agent session). On Antigravity `v2.38+`, turn on **Settings → Appearance → Advanced Settings → Context and quota indicator** — `agy-pitot` replaces the built-in indicator and takes over when that toggle is enabled.
 
 <details>
 <summary><strong>Installer flags, environment variables, and OS signature notes</strong></summary>

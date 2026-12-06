@@ -1,6 +1,6 @@
 # `agy-pitot` Design Specification
 
-> **Scope**: macOS & Linux, read-only telemetry and observability HUD for Antigravity 2.0 Desktop (verified baseline: `v2.36.0`).
+> **Scope**: macOS & Linux, read-only telemetry and observability HUD for Antigravity 2.0 Desktop (verified baseline: `v2.38.0`).
 
 ---
 
@@ -30,7 +30,7 @@
 
 ## 3. Dual-Zone Layout & Interaction
 
-All popovers are **click-to-toggle** (dismiss via second click, `Escape`, or clicking outside), with Shadow DOM event isolation so split-pane focus never jumps unexpectedly. Globally at most one popover is open at a time.
+All popovers are **click-to-toggle** (dismiss via second click, `Escape`, or clicking outside), with Shadow DOM event isolation so split-pane focus never jumps unexpectedly. Globally at most one popover is open at a time. On Antigravity `v2.38+`, `agy-pitot` binds directly to the host's native **`Context and quota indicator`** switch (`Settings -> Appearance -> Advanced Settings -> Chat Layout`): keeping the native switch intact, going completely dormant when turned off, and suppressing the host's duplicate inline indicator so `agy-pitot`'s Composer + Titlebar HUD takes over cleanly when turned on.
 
 ### Area A: Chat Composer Bar (Per Open Pane · High Frequency)
 
@@ -47,7 +47,7 @@ Mounted inside each visible chat composer immediately **to the right of the mode
    - **Popover**: High-cohesion 4-section hairline-separated card (`296px` wide): (1) Header with live `Running` indicator or relative last-call age (`· 2m ago`) on the left and full primary model + effort (`Gemini 4 Neon (XHigh)`) or compact multi-model chip (`Neon · Carbon` / `Neon +2` with per-model tooltip) on the right; (2) Total ledger pairing `tokens` + `Est.` USD total with `turns · steps` and a closed-loop `Main · Sub` split when subagents exist (hover for exact Main vs Subagent token/USD breakdown); (3) `Tokens & Cache` pairing session hit rate (`Hit X%`, hover for session vs last-turn hit) and live `5m` local cache warmth (`Warm M:SS` / `Cold`, ticking in-place only while open) above a `6px` stacked bar and a centered hairline-divided 3-column `Cache` / `Input` / `Output` breakdown (containerless, zero outer box) with consistent per-column hover tooltips and inline `Last X%`, `surges`/`cold`/`Write`, and `Thinking` sub-notes (`—` placeholder when absent); (4) A single 3-card performance row (`Speed` with live/avg + peak/E2E tooltip, `TTFT` with `P50` median + `Avg`, and `Active Time` combining `Model` + merged `Tools`); plus a conditional `Models` token-share section shown directly when ≥2 models were used.
 3. **`Subagents`** (hidden when `0`; auto-surfaces when `totalCount > 0`)
    - **Persistent**: Icon + `running/total` (highlighted when active) or `total` (dimmed when finished) with themed instant tooltip.
-   - **Popover**: Clean flat clickable list of child subagents and workflow agents (`348px` wide) with optional Swarm role badge, top-right compaction pill (`↻ N×` + hover delta tooltip), model + effort, semantic `4px` context bar, aligned `tokens + cost` pill pair, and inline expansion matching `Session` (`Tokens & Cache` stacked bar + centered hairline-divided `Cache` / `Input` / `Output` with `Thinking` sub-note, `Speed` / `TTFT` / `Active Time` 3-card row, and optional timeline jump).
+   - **Popover**: Clean flat clickable list of child subagents and workflow agents (`348px` wide, promoting `Running` subagents to the top in stable order) with optional Swarm role badge, top-right compaction pill (`↻ N×` + hover delta tooltip), model + effort, semantic `4px` context bar, aligned `tokens + cost` pill pair, and inline expansion matching `Session` (`Tokens & Cache` stacked bar + centered hairline-divided `Cache` / `Input` / `Output` with `Thinking` sub-note, `Speed` / `TTFT` / `Active Time` 3-card row, and optional timeline jump).
 
 ### Area B: Window Titlebar (Global Account · Low Frequency)
 
