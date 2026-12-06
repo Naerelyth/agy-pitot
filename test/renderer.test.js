@@ -5446,3 +5446,46 @@ test('dom-anchors: extractModelHint supports v2.36.0 data-model-label and locked
     'Claude Sonnet 5.5 High'
   );
 });
+
+test('composer-cards: Subagents popup promotes Running subagents to the top in stable relative order', () => {
+  const { win, doc } = createFakeDom();
+  const bar = composerBar.createComposerBar({ doc, win });
+  try {
+    bar.updateSession({
+      main: {
+        turns: 3,
+        steps: 8,
+        totalTokens: 120000,
+        waterline: { usedTokens: 90000, contextLimit: 1000000, ratio: 0.09, percent: 9, level: 'green' },
+        primaryModel: { displayName: 'Gemini 4 Neon', displayNameWithEffort: 'Gemini 4 Neon (High)' },
+        cost: { priced: true, costUsd: 0.3 }
+      },
+      totalTokens: 320000,
+      totalCost: { priced: true, costUsd: 0.8, hasUnpriced: false },
+      subagentSummary: {
+        runningCount: 2,
+        totalCount: 4,
+        hasRunning: true,
+        badgeText: '2/4',
+        subagentTokens: 200000,
+        subagentCostUsd: 0.5,
+        items: [
+          { conversationId: 'sub-done-1', title: 'Done Researcher', status: 'Done', modelDisplayName: 'Gemini 4 Flash', totalTokens: 50000, currentContextTokens: 40000, waterline: { usedTokens: 40000, contextLimit: 500000, ratio: 0.08, percent: 8, level: 'green' }, cost: { priced: true, costUsd: 0.1 } },
+          { conversationId: 'sub-run-1', title: 'Active Builder', status: 'Running', modelDisplayName: 'Gemini 4 Neon', totalTokens: 60000, currentContextTokens: 50000, waterline: { usedTokens: 50000, contextLimit: 1000000, ratio: 0.05, percent: 5, level: 'green' }, cost: { priced: true, costUsd: 0.2 } },
+          { conversationId: 'sub-err-1', title: 'Errored Probe', status: 'Error', modelDisplayName: 'Gemini 4 Flash', totalTokens: 30000, currentContextTokens: 25000, waterline: { usedTokens: 25000, contextLimit: 500000, ratio: 0.05, percent: 5, level: 'green' }, cost: { priced: true, costUsd: 0.05 } },
+          { conversationId: 'sub-run-2', title: 'Active Verifier', status: 'Running', modelDisplayName: 'Gemini 4 Carbon', totalTokens: 60000, currentContextTokens: 48000, waterline: { usedTokens: 48000, contextLimit: 1000000, ratio: 0.048, percent: 5, level: 'green' }, cost: { priced: true, costUsd: 0.15 } }
+        ]
+      }
+    });
+
+    bar.openCard('subagents');
+    const pop = bar.shadow.querySelector('.agt-popover');
+    const idsInDomOrder = Array.from(
+      pop.innerHTML.matchAll(/data-subagent-id="([^"]+)"/g),
+      (m) => m[1]
+    );
+    assert.deepEqual(idsInDomOrder, ['sub-run-1', 'sub-run-2', 'sub-done-1', 'sub-err-1']);
+  } finally {
+    bar.dispose();
+  }
+});

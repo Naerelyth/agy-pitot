@@ -709,9 +709,20 @@
     `;
   }
 
+  function sortSubagentItemsRunningFirst(items) {
+    if (!Array.isArray(items) || items.length <= 1) return items || [];
+    const running = [];
+    const rest = [];
+    for (const item of items) {
+      if (item?.status === 'Running') running.push(item);
+      else rest.push(item);
+    }
+    return running.length > 0 && rest.length > 0 ? running.concat(rest) : items;
+  }
+
   function renderSubagentsCard({ sessionData, palette, expandedSubagentId, canOpenSubagent }) {
     const summary = sessionData?.subagentSummary;
-    const items = summary?.items || [];
+    const items = sortSubagentItemsRunningFirst(summary?.items || []);
     const subHead = summary ? `${summary.runningCount} active · ${summary.totalCount} total` : '0 total';
     if (!items.length) {
       return `
