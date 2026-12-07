@@ -103,8 +103,16 @@
 
   const CONTEXT_INDICATOR_PREF_KEY = 'contextUsageIndicatorEnabled';
   const HOST_OVERRIDE_STYLE_ID = 'agy-pitot-host-overrides';
-  const HOST_OVERRIDE_CSS =
-    '[data-testid="context-usage-indicator"],[data-testid="context-usage-panel"]{display:none!important;pointer-events:none!important;}';
+  const HOST_OVERRIDE_CSS = [
+    '[data-testid="context-usage-indicator"],[data-testid="context-usage-panel"]{display:none!important;pointer-events:none!important;}',
+    '[data-agy-pitot-tl-badge="true"]{transition:margin-right 120ms cubic-bezier(.2,0,0,1);}',
+    '@media(prefers-reduced-motion:reduce){[data-agy-pitot-tl-badge="true"]{transition:none;}}',
+    'body[data-agy-theme] .agy-hover-row[data-agy-pitot-tl-row] :is(.agy-hover-label.flex-1,.agy-hover-label~span.basis-0){-webkit-mask-image:none!important;mask-image:none!important;}',
+    '[data-agy-pitot-tl-row="1"]:is(:hover,:focus-visible,:focus-within)>[data-agy-pitot-tl-badge="true"],.agy-hover-row:is(:hover,:focus-visible,:focus-within)>.agy-hover-actions~[data-agy-pitot-tl-badge="true"]{margin-right:calc(16px + .75rem);}',
+    '[data-agy-pitot-tl-row="2"]:is(:hover,:focus-visible,:focus-within)>[data-agy-pitot-tl-badge="true"],.agy-hover-row[data-agy-pitot-tl-row="2"]:is(:hover,:focus-visible,:focus-within)>.agy-hover-actions~[data-agy-pitot-tl-badge="true"]{margin-right:calc(32px + 1.375rem);}',
+    '[data-agy-pitot-tl-row="3"]:is(:hover,:focus-visible,:focus-within)>[data-agy-pitot-tl-badge="true"],.agy-hover-row[data-agy-pitot-tl-row="3"]:is(:hover,:focus-visible,:focus-within)>.agy-hover-actions~[data-agy-pitot-tl-badge="true"]{margin-right:calc(48px + 2rem);}',
+    '@media(hover:none){[data-agy-pitot-tl-row="1"]>[data-agy-pitot-tl-badge="true"],.agy-hover-row>.agy-hover-actions~[data-agy-pitot-tl-badge="true"]{margin-right:calc(16px + .75rem);}[data-agy-pitot-tl-row="2"]>[data-agy-pitot-tl-badge="true"],.agy-hover-row[data-agy-pitot-tl-row="2"]>.agy-hover-actions~[data-agy-pitot-tl-badge="true"]{margin-right:calc(32px + 1.375rem);}[data-agy-pitot-tl-row="3"]>[data-agy-pitot-tl-badge="true"],.agy-hover-row[data-agy-pitot-tl-row="3"]>.agy-hover-actions~[data-agy-pitot-tl-badge="true"]{margin-right:calc(48px + 2rem);}}'
+  ].join('');
 
   const PANE_BOUNDARY_SELECTOR =
     'aside, [role="tabpanel"], [data-aux-pane-open], [data-side-panel-open="true"], [data-testid="side-question-tab-content"], [data-pane-id]';

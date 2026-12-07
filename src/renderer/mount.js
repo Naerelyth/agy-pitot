@@ -182,7 +182,7 @@
           });
           timelineBadges.set(node, badge);
         }
-        if (badge.host.parentElement !== node) node.appendChild(badge.host);
+        badge.mountTo(node);
         badge.setTheme?.(currentTheme, currentPalette);
         badge.update(item);
       }

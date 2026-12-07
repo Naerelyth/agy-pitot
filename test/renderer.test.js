@@ -5615,3 +5615,148 @@ test('v2.38.0 split-pane titlebar: prefers global outer right cluster and skips 
   assert.equal(anchor.container, outerRight);
   assert.equal(anchor.beforeNode, auxBtn);
 });
+
+test('v2.38.0 subagent timeline badge: clears hover stop button overlay without overlapping model label', async () => {
+  const { win, doc } = createFakeDom();
+
+  // 1. Running PanelItemRow (g5) with .agy-hover-row + absolute .agy-hover-actions [data-testid="subagent-stop"]
+  const runningRow = doc.createElement('div');
+  runningRow.className = 'flex w-full items-center gap-2.5 group agy-hover-row relative px-2.5 py-2 min-w-0 flex-1';
+  runningRow.setAttribute('data-testid', 'subagent-node');
+  runningRow.setAttribute('data-cascade-id', 'aaaaaaaa-1111-4111-8111-111111111111');
+  const runIcon = doc.createElement('span');
+  runIcon.className = 'inline-flex size-5 shrink-0';
+  const runLabel = doc.createElement('span');
+  runLabel.className = 'agy-hover-label min-w-0 truncate flex-1';
+  runLabel.textContent = 'Swarm Worker (reviewer)';
+  const hoverActions = doc.createElement('div');
+  hoverActions.className = 'can-hover:opacity-0 group-hover:opacity-100 agy-hover-actions absolute top-0 bottom-0 right-0 flex items-center gap-0.5 pr-2.5 pl-4 z-10';
+  const stopBtn = doc.createElement('button');
+  stopBtn.setAttribute('data-testid', 'subagent-stop');
+  stopBtn.setAttribute('aria-label', 'Stop subagent');
+  hoverActions.appendChild(stopBtn);
+  runningRow.appendChild(runIcon);
+  runningRow.appendChild(runLabel);
+  runningRow.appendChild(hoverActions);
+  doc.body.appendChild(runningRow);
+
+  // 2. Completed PanelItemRow (g5) without hoverActions
+  const idleRow = doc.createElement('button');
+  idleRow.className = 'flex w-full items-center gap-2.5 group relative px-2.5 py-2 min-w-0 flex-1';
+  idleRow.setAttribute('data-testid', 'subagent-node');
+  idleRow.setAttribute('data-cascade-id', 'bbbbbbbb-2222-4222-8222-222222222222');
+  const idleLabel = doc.createElement('span');
+  idleLabel.className = 'agy-hover-label min-w-0 truncate flex-1';
+  idleLabel.textContent = 'Swarm Worker (simplifier)';
+  idleRow.appendChild(idleLabel);
+  doc.body.appendChild(idleRow);
+
+  // 3. Inline ml-auto trailing row (touch/mobile g5 variant)
+  const inlineTrailRow = doc.createElement('div');
+  inlineTrailRow.className = 'flex w-full items-center gap-1.5 group relative px-2';
+  inlineTrailRow.setAttribute('data-testid', 'subagent-node');
+  inlineTrailRow.setAttribute('data-cascade-id', 'cccccccc-3333-4333-8333-333333333333');
+  const inlineLabel = doc.createElement('span');
+  inlineLabel.className = 'agy-hover-label min-w-0 truncate flex-1';
+  const inlineTrail = doc.createElement('div');
+  inlineTrail.className = 'ml-auto shrink-0 flex items-center gap-1';
+  const inlineStop = doc.createElement('button');
+  inlineStop.setAttribute('data-testid', 'subagent-stop');
+  inlineTrail.appendChild(inlineStop);
+  inlineTrailRow.appendChild(inlineLabel);
+  inlineTrailRow.appendChild(inlineTrail);
+  doc.body.appendChild(inlineTrailRow);
+
+  // 4. Legacy flex-col subagent-node (Zcd variant: header flex row + subtitle row)
+  const legacyColRow = doc.createElement('div');
+  legacyColRow.className = 'flex flex-col rounded-lg group relative px-2 py-1.5 w-full';
+  legacyColRow.setAttribute('data-testid', 'subagent-node');
+  legacyColRow.setAttribute('data-cascade-id', 'dddddddd-4444-4444-8444-444444444444');
+  const legacyHeader = doc.createElement('div');
+  legacyHeader.className = 'flex items-center justify-between w-full h-5 pr-1';
+  const legacyLeft = doc.createElement('div');
+  legacyLeft.className = 'flex items-center gap-1 min-w-0';
+  const legacyRight = doc.createElement('div');
+  legacyRight.className = 'flex items-center gap-1';
+  legacyHeader.appendChild(legacyLeft);
+  legacyHeader.appendChild(legacyRight);
+  const legacySub = doc.createElement('div');
+  legacySub.textContent = 'Working...';
+  legacyColRow.appendChild(legacyHeader);
+  legacyColRow.appendChild(legacySub);
+  doc.body.appendChild(legacyColRow);
+
+  const ctrl = mount.mountController({
+    win,
+    doc,
+    api: {
+      ping: async () => ({ ok: true, hostVersion: '2.38.0' }),
+      getQuota: async () => ({ ok: true, data: { pools: [], summaryRings: {} } }),
+      getToday: async () => ({ ok: true, data: { totalTokens: 0 } }),
+      getSession: async () => ({
+        ok: true,
+        data: {
+          main: {
+            turns: 2,
+            steps: 6,
+            totalTokens: 100000,
+            waterline: { usedTokens: 100000, contextLimit: 500000, ratio: 0.2, percent: 20, level: 'green' }
+          },
+          totalTokens: 500000,
+          subagentSummary: {
+            runningCount: 1,
+            totalCount: 4,
+            hasRunning: true,
+            items: [
+              { conversationId: 'aaaaaaaa-1111-4111-8111-111111111111', title: 'Swarm Worker (reviewer)', status: 'Running', shortModel: 'Neon', currentContextTokens: 245000, waterline: { usedTokens: 245000, contextLimit: 500000, ratio: 0.49, percent: 49, level: 'green' } },
+              { conversationId: 'bbbbbbbb-2222-4222-8222-222222222222', title: 'Swarm Worker (simplifier)', status: 'Done', shortModel: 'Carbon', currentContextTokens: 215000, waterline: { usedTokens: 215000, contextLimit: 500000, ratio: 0.43, percent: 43, level: 'green' } },
+              { conversationId: 'cccccccc-3333-4333-8333-333333333333', title: 'Mobile Worker', status: 'Running', shortModel: 'Flash', currentContextTokens: 50000, waterline: { usedTokens: 50000, contextLimit: 500000, ratio: 0.1, percent: 10, level: 'green' } },
+              { conversationId: 'dddddddd-4444-4444-8444-444444444444', title: 'Legacy Worker', status: 'Running', shortModel: 'Neon', currentContextTokens: 150000, waterline: { usedTokens: 150000, contextLimit: 500000, ratio: 0.3, percent: 30, level: 'green' } }
+            ]
+          }
+        }
+      })
+    }
+  });
+
+  try {
+    await new Promise((r) => setTimeout(r, 20));
+
+    // Host override stylesheet reserves hover clearance and disables redundant host label fade mask (0 :has)
+    const overrideCss = doc.querySelector('#agy-pitot-host-overrides')?.textContent || '';
+    assert.equal(overrideCss.includes(':has('), false);
+    assert.ok(overrideCss.includes('[data-agy-pitot-tl-row="1"]:is(:hover,:focus-visible,:focus-within)>[data-agy-pitot-tl-badge="true"]'));
+    assert.ok(overrideCss.includes('.agy-hover-actions~[data-agy-pitot-tl-badge="true"]'));
+    assert.ok(overrideCss.includes('mask-image:none!important'));
+
+    // 1. Running PanelItemRow: marked with action count "1", badge appended after .agy-hover-actions
+    assert.equal(runningRow.getAttribute('data-agy-pitot-tl-row'), '1');
+    const runBadge = runningRow.querySelector('[data-agy-pitot-tl-badge="true"]');
+    assert.ok(runBadge);
+    assert.equal(runningRow.lastElementChild, runBadge);
+    assert.ok(runningRow.children.indexOf(hoverActions) < runningRow.children.indexOf(runBadge));
+    assert.equal(runBadge.shadowRoot.querySelector('[data-slot="tl-model"]').textContent, 'Neon');
+
+    // 2. Completed PanelItemRow: marked "0" so hover does not shift badge unnecessarily
+    assert.equal(idleRow.getAttribute('data-agy-pitot-tl-row'), '0');
+    const idleBadge = idleRow.querySelector('[data-agy-pitot-tl-badge="true"]');
+    assert.ok(idleBadge);
+    assert.equal(idleRow.lastElementChild, idleBadge);
+
+    // 3. Inline ml-auto trailing row: badge inserted before trailing stop container in flex flow
+    const inlineBadge = inlineTrailRow.querySelector('[data-agy-pitot-tl-badge="true"]');
+    assert.ok(inlineBadge);
+    assert.ok(inlineTrailRow.children.indexOf(inlineBadge) < inlineTrailRow.children.indexOf(inlineTrail));
+
+    // 4. Legacy flex-col row: badge mounted inside header flex row before right action cluster (not stacked below)
+    const legacyBadge = legacyHeader.querySelector('[data-agy-pitot-tl-badge="true"]');
+    assert.ok(legacyBadge);
+    assert.equal(legacyBadge.parentElement, legacyHeader);
+    assert.ok(legacyHeader.children.indexOf(legacyBadge) < legacyHeader.children.indexOf(legacyRight));
+    assert.equal(legacyBadge.style.marginRight, '4px');
+  } finally {
+    ctrl.dispose();
+  }
+  assert.equal(runningRow.hasAttribute('data-agy-pitot-tl-row'), false);
+  assert.equal(idleRow.hasAttribute('data-agy-pitot-tl-row'), false);
+});

@@ -388,11 +388,14 @@ function buildPreviewHtml() {
 
               <div class="agy-ov-sec">
                 <div class="agy-ov-sec-title"><span>Subagents</span><span class="agy-ov-cnt">4</span></div>
-                <div class="agy-subagent-node" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="55555555-6666-4777-8888-999999999999">
+                <div class="agy-subagent-node agy-hover-row group" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="55555555-6666-4777-8888-999999999999">
                   <span class="agy-subagent-node-left">
                     <span class="agy-subagent-node-icon">${ICONS.checkCircle}</span>
-                    <span class="agy-subagent-node-label">OpenAPI Contract Validator</span>
+                    <span class="agy-subagent-node-label agy-hover-label flex-1">OpenAPI Contract Validator</span>
                   </span>
+                  <div class="agy-hover-actions">
+                    <button type="button" class="agy-subagent-stop-btn" data-testid="subagent-stop" aria-label="Stop subagent" data-host-tip="Stop Subagent">${ICONS.stopCircle}</button>
+                  </div>
                 </div>
                 <div class="agy-subagent-node" data-ov-open-sub="1" data-testid="subagent-node" data-cascade-id="77777777-8888-4999-8aaa-bbbbbbbbbbbb">
                   <span class="agy-subagent-node-left">

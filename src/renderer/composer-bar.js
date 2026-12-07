@@ -54,6 +54,7 @@
     let currentPalette = palette || styles.getThemeColors(currentTheme);
     let lastSig = '';
     let lastItem = null;
+    let mountedNode = null;
 
     const host = doc.createElement('span');
     host.setAttribute('data-agy-pitot-tl-badge', 'true');
@@ -114,9 +115,81 @@
       }
     }
 
+    function countButtons(el) {
+      let count = 0;
+      const stack = Array.from(el?.children || []);
+      while (stack.length > 0) {
+        const cur = stack.pop();
+        if (String(cur.tagName || '').toUpperCase() === 'BUTTON') count++;
+        else if (cur.children?.length) stack.push(...cur.children);
+      }
+      return count;
+    }
+
+    function nextSiblingEl(el) {
+      return el.nextElementSibling !== undefined ? el.nextElementSibling : el.nextSibling;
+    }
+
+    function setRowAttr(node, val) {
+      if (!node) return;
+      if (val === null) {
+        if (node.hasAttribute?.('data-agy-pitot-tl-row')) node.removeAttribute?.('data-agy-pitot-tl-row');
+      } else if (node.getAttribute?.('data-agy-pitot-tl-row') !== val) {
+        node.setAttribute?.('data-agy-pitot-tl-row', val);
+      }
+    }
+
     return {
       host,
       shadow,
+      mountTo(node) {
+        if (!node) return;
+        if (mountedNode && mountedNode !== node) setRowAttr(mountedNode, null);
+        mountedNode = node;
+        const kids = Array.from(node.children || []).filter((c) => c !== host);
+        const firstChild = kids[0] || null;
+        if (
+          node.classList?.contains?.('flex-col') &&
+          firstChild?.classList?.contains?.('flex') &&
+          !firstChild.classList?.contains?.('flex-col')
+        ) {
+          setRowAttr(node, null);
+          const rowKids = Array.from(firstChild.children || []).filter((c) => c !== host);
+          const rightCluster = rowKids.length > 1 ? rowKids[rowKids.length - 1] : null;
+          host.style.marginRight = rightCluster ? '4px' : '';
+          if (rightCluster) {
+            if (host.parentElement !== firstChild || nextSiblingEl(host) !== rightCluster) {
+              firstChild.insertBefore(host, rightCluster);
+            }
+          } else if (host.parentElement !== firstChild) {
+            firstChild.appendChild(host);
+          }
+          return;
+        }
+
+        let overlayEl = kids.find((c) => c.classList?.contains?.('agy-hover-actions')) || null;
+        if (!overlayEl) {
+          const stopBtn = node.querySelector?.('[data-testid="subagent-stop"]');
+          let cur = stopBtn?.parentElement || null;
+          while (cur && cur.parentElement && cur.parentElement !== node) cur = cur.parentElement;
+          if (cur && cur.parentElement === node && cur.classList?.contains?.('absolute')) overlayEl = cur;
+        }
+        if (overlayEl) {
+          setRowAttr(node, String(Math.min(Math.max(countButtons(overlayEl), 1), 3)));
+          host.style.marginRight = '';
+          if (host.parentElement !== node || node.lastElementChild !== host) node.appendChild(host);
+          return;
+        }
+
+        setRowAttr(node, '0');
+        const trailingEl = kids.find((c) => c.classList?.contains?.('ml-auto')) || null;
+        host.style.marginRight = '';
+        if (trailingEl) {
+          if (host.parentElement !== node || nextSiblingEl(host) !== trailingEl) node.insertBefore(host, trailingEl);
+        } else if (host.parentElement !== node || node.lastElementChild !== host) {
+          node.appendChild(host);
+        }
+      },
       update(item) {
         lastItem = item || null;
         render(lastItem);
@@ -129,6 +202,8 @@
         render(lastItem);
       },
       dispose() {
+        setRowAttr(mountedNode, null);
+        mountedNode = null;
         host.remove();
       }
     };

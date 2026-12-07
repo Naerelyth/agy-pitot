@@ -911,87 +911,23 @@ const HOST_PANE_LAYOUT_CSS = `
     transform: rotate(-90deg);
   }
 
-  .agy-subagent-tree {
-    margin-left: 16px;
-    padding-left: 8px;
-    border-left: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-
-  .agy-subagent-node {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px;
-    padding: 5px 8px;
-    border-radius: 8px;
-    cursor: pointer;
-    transition: background-color 120ms ease;
-  }
-
-  .agy-subagent-node:hover {
-    background: var(--sidebar-muted);
-  }
-
-  .agy-subagent-node[data-selected="true"] {
-    background: var(--secondary);
-  }
-
-  .agy-subagent-node-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-width: 0;
-    font-size: var(--text-sm);
-    color: var(--secondary-foreground);
-  }
-
-  .agy-subagent-node-icon {
-    display: inline-flex;
-    opacity: 0.55;
-    flex-shrink: 0;
-  }
-
-  .agy-subagent-node-label {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+  .agy-subagent-tree { margin-left: 16px; padding-left: 8px; border-left: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .agy-subagent-node { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 8px; border-radius: 8px; cursor: pointer; transition: background-color 120ms ease; }
+  .agy-subagent-node .agy-hover-actions { position: absolute; top: 0; bottom: 0; right: 0; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 16px; border-radius: 0 8px 8px 0; opacity: 0; z-index: 10; transition: opacity 120ms ease; }
+  .agy-subagent-node.agy-hover-row:is(:hover, :focus-visible, :focus-within) .agy-hover-actions { opacity: 1; }
+  .agy-subagent-stop-btn { padding: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .agy-subagent-stop-btn:hover { color: var(--foreground); background: color-mix(in srgb, var(--border) 50%, transparent); }
+  .agy-subagent-node:hover { background: var(--sidebar-muted); }
+  .agy-subagent-node[data-selected="true"] { background: var(--secondary); }
+  .agy-subagent-node-left { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-sm); color: var(--secondary-foreground); }
+  .agy-subagent-node-icon { display: inline-flex; opacity: 0.55; flex-shrink: 0; }
+  .agy-subagent-node-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* 1:1 Changed Files Review Card & Turn Feedback Row */
-  .agy-diff-card {
-    width: 100%;
-    margin-top: 2px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: transparent;
-    overflow: hidden;
-  }
-
-  .agy-diff-head {
-    padding: 8px 8px 8px 12px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    cursor: pointer;
-    transition: background-color 140ms ease;
-  }
-
-  .agy-diff-head:hover {
-    background: var(--muted);
-  }
-
-  .agy-diff-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: var(--text-sm);
-    color: var(--secondary-foreground);
-  }
+  .agy-diff-card { width: 100%; margin-top: 2px; border-radius: 12px; border: 1px solid var(--border); background: transparent; overflow: hidden; }
+  .agy-diff-head { padding: 8px 8px 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: pointer; transition: background-color 140ms ease; }
+  .agy-diff-head:hover { background: var(--muted); }
+  .agy-diff-left { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--secondary-foreground); }
 
   .agy-diff-add {
     color: var(--diff-add);
