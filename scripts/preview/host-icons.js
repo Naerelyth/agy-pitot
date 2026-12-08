@@ -72,6 +72,11 @@ const ICONS = Object.freeze({
   ),
   chevronDown: msSvg('M480-357.85L253.85-584L296-626.15l184,184l184-184L706.15-584L480-357.85Z', 14),
   chevronRight: msSvg('M517.85-480L334-663.85L376.15-706l226,226L376.15-254L334-296.15L517.85-480Z', 14),
+  geminiModelDataUri:
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"><defs><linearGradient id="g" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1A73E8"/><stop offset=".45" stop-color="#4285F4"/><stop offset=".75" stop-color="#A142F4"/><stop offset="1" stop-color="#F65353"/></linearGradient></defs><path fill="url(#g)" d="M12 2c.3 4.8 5.2 9.7 10 10-4.8.3-9.7 5.2-10 10-.3-4.8-5.2-9.7-10-10 4.8-.3 9.7-5.2 10-10Z"/></svg>'
+    ),
   stopCircle: strokeSvg('<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" stroke="none"/>', 16, 1.75),
   checkCircle: msSvg(
     'M424-312l282-282-56-56-226,226-114-114-56,56,170,170ZM480-80q-83,0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54-127-85.5T480-880q83,0 156,31.5T763-763q54,54 85.5,127T880-480q0,83-31.5,156T763-197q-54,54-127,85.5T480-80Zm0-80q134,0 227-93t93-227q0-134-93-227t-227-93q-134,0-227,93t-93,227q0,134 93,227t227,93Z',

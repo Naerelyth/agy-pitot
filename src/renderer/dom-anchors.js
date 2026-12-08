@@ -27,6 +27,7 @@
     isComposerHostEl,
     parseContextWindowHint,
     extractModelHint,
+    extractGeminiIconFromAnchors,
     parseIndicatorBool,
     createHostIndicatorGate
   } = hostContracts;
@@ -943,6 +944,7 @@
     isComposerHostEl,
     parseContextWindowHint,
     extractModelHint,
+    extractGeminiIconFromAnchors,
     parseIndicatorBool,
     createHostIndicatorGate,
     computeComposerLayout,

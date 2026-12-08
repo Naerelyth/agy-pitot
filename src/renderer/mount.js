@@ -541,6 +541,7 @@
       syncTopbarAnchor();
 
       const anchors = Array.isArray(prefetchedAnchors) ? prefetchedAnchors : findComposerAnchors(doc, win);
+      topbar?.setHostGeminiIcon?.(domAnchors.extractGeminiIconFromAnchors(anchors), currentTheme);
       const focusedAnchor =
         anchors.find((a) => a.isFocused && !a.isAuxPane && !a.isSubagentCard) ||
         anchors.find((a) => !a.isAuxPane && !a.isSubagentCard) ||

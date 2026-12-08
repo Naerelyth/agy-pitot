@@ -554,8 +554,56 @@ function buildQuotaSnapshot({
       window7d: ringFor(activePool?.bucket7d)
     },
     pools,
+    geminiIcon: extractGeminiIconDetails(configs),
     clientModelConfigs: configs
   };
+}
+
+function sanitizeModelIconUri(raw) {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (!s) return null;
+  if (/^data:image\//i.test(s)) {
+    const comma = s.indexOf(',');
+    if (comma <= 11 || comma >= s.length - 1) return null;
+    const header = s.slice(11, comma);
+    if (/\s/.test(header)) return null;
+    const parts = header.split(';');
+    if (!/^[a-z0-9][a-z0-9.+-]*$/i.test(parts[0])) return null;
+    if (parts.slice(1).some((p) => p.toLowerCase() === 'base64') && /\s/.test(s.slice(comma + 1))) return null;
+    return s;
+  }
+  if (/^https:\/\//i.test(s)) {
+    try {
+      const u = new URL(s);
+      return u.protocol === 'https:' && !u.username && !u.password ? u.href : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function extractGeminiIconDetails(configs) {
+  if (!Array.isArray(configs)) return null;
+  let fallback = null;
+  for (const cfg of configs) {
+    if (!cfg || cfg.isInternal || cfg.isHistorical) continue;
+    const poolKey = resolveQuotaPoolKey(cfg);
+    const hint = `${cfg.label || ''} ${cfg.modelId || ''}`;
+    if (!poolKey.startsWith('gemini_') && !/\bgemini\b/i.test(hint)) continue;
+    const det = cfg.iconDetails || cfg.icon_details;
+    if (!det || typeof det !== 'object') continue;
+    const uri = sanitizeModelIconUri(det.uri);
+    const darkUri = sanitizeModelIconUri(det.darkUri ?? det.dark_uri);
+    if (!uri && !darkUri) continue;
+    const out = {};
+    if (uri) out.uri = uri;
+    if (darkUri) out.darkUri = darkUri;
+    if (uri && darkUri) return out;
+    if (!fallback) fallback = out;
+  }
+  return fallback;
 }
 
 module.exports = {
@@ -567,5 +615,7 @@ module.exports = {
   parseQuotaFraction,
   lookupContextLimit,
   computeWeeklyCycleInfo,
+  sanitizeModelIconUri,
+  extractGeminiIconDetails,
   buildQuotaSnapshot
 };

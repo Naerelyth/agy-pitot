@@ -5760,3 +5760,109 @@ test('v2.38.0 subagent timeline badge: clears hover stop button overlay without 
   assert.equal(runningRow.hasAttribute('data-agy-pitot-tl-row'), false);
   assert.equal(idleRow.hasAttribute('data-agy-pitot-tl-row'), false);
 });
+
+test('v2.38.0 topbar native Gemini icon: keeps 5h/7d dual-arc gauge, syncs uri/darkUri by theme, and falls back on error', async () => {
+  const { win, doc, modelTrigger } = createFakeDom();
+
+  // Attach native v2.38.0 model-selector-icon inside composer's model-selector-trigger
+  modelTrigger.setAttribute('data-model-label', 'Gemini 4 Neon Extra');
+  const domIcon = doc.createElement('img');
+  domIcon.setAttribute('data-icon', '');
+  domIcon.setAttribute('data-testid', 'model-selector-icon');
+  domIcon.setAttribute('src', 'data:image/svg+xml;base64,RE9NX0dFTUlOSQ==');
+  modelTrigger.appendChild(domIcon);
+
+  let resolveQuota;
+  const quotaPromise = new Promise((r) => {
+    resolveQuota = r;
+  });
+
+  const ctrl = mount.mountController({
+    win,
+    doc,
+    api: {
+      ping: async () => ({ ok: true, hostVersion: '2.38.0' }),
+      getQuota: () => quotaPromise,
+      getToday: async () => ({ ok: true, data: { totalTokens: 0 } }),
+      getSession: async () => ({ ok: false })
+    }
+  });
+
+  try {
+    await new Promise((r) => setTimeout(r, 15));
+
+    // 1. Resting state uses pure solid currentColor silhouette (zero grayscale shading), cross-fading to .agt-gem-native-color on hover
+    assert.equal(styles.TOPBAR_CSS.includes('grayscale('), false);
+    assert.ok(styles.TOPBAR_CSS.includes('.agt-gem-native-mono { background-color: currentColor;'));
+
+    const stage0 = ctrl.topbar.shadow.querySelector('.agt-gauge-stage');
+    assert.ok(stage0);
+    assert.equal(stage0.getAttribute('data-has-native'), 'true');
+    assert.equal(stage0.getAttribute('data-native-ready'), 'true');
+    assert.ok(stage0.querySelector('[data-arc="5h"]'));
+    assert.ok(stage0.querySelector('[data-arc="7d"]'));
+    const monoMask0 = stage0.querySelector('.agt-gem-native-mono');
+    assert.ok(monoMask0);
+    assert.equal(monoMask0.tagName, 'SPAN');
+    assert.ok((monoMask0.getAttribute('style') || '').includes('mask-image:url('));
+    assert.equal(
+      stage0.querySelector('.agt-gem-native-color')?.getAttribute('src'),
+      'data:image/svg+xml;base64,RE9NX0dFTUlOSQ=='
+    );
+
+    // 2. Non-Gemini model trigger icon (e.g. Claude) is never mistaken for Gemini
+    modelTrigger.setAttribute('data-model-label', 'Claude Sonnet 4.6');
+    domIcon.setAttribute('src', 'data:image/svg+xml;base64,Q0xBVURFX0lDT04=');
+    ctrl.refreshNow();
+    assert.equal(
+      ctrl.topbar.shadow.querySelector('.agt-gem-native-color')?.getAttribute('src'),
+      'data:image/svg+xml;base64,RE9NX0dFTUlOSQ=='
+    );
+
+    // 3. Quota RPC delivers authoritative geminiIcon { uri, darkUri } -> Dark uses darkUri, Light uses uri
+    resolveQuota({
+      ok: true,
+      data: {
+        pools: [],
+        geminiIcon: {
+          uri: 'https://www.gstatic.com/antigravity/icons/gemini-light.svg',
+          darkUri: 'https://www.gstatic.com/antigravity/icons/gemini-dark.svg'
+        },
+        summaryRings: {
+          window5h: { remainingFraction: 0.82, percent: 82, poolTitle: 'Gemini Models' },
+          window7d: { remainingFraction: 0.64, percent: 64, poolTitle: 'Gemini Models' }
+        }
+      }
+    });
+    await new Promise((r) => setTimeout(r, 15));
+
+    const darkMonoSvg = ctrl.topbar.shadow.querySelector('.agt-gem-native-mono');
+    assert.equal(darkMonoSvg?.tagName, 'SVG');
+    assert.ok(darkMonoSvg?.querySelector('feFlood[flood-color="currentColor"]'));
+    const darkImg = ctrl.topbar.shadow.querySelector('.agt-gem-native-color');
+    assert.equal(darkImg?.getAttribute('src'), 'https://www.gstatic.com/antigravity/icons/gemini-dark.svg');
+    // Remote HTTPS icon waits for load event before hiding fallback SVG
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-gauge-stage')?.getAttribute('data-native-ready'), null);
+    darkImg.dispatchEvent({ type: 'load' });
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-gauge-stage')?.getAttribute('data-native-ready'), 'true');
+
+    // Switch host theme to light -> prefers light uri
+    doc.body.className = 'light';
+    ctrl.topbar.setTheme('light');
+    const lightImg = ctrl.topbar.shadow.querySelector('.agt-gem-native-color');
+    assert.equal(lightImg?.getAttribute('src'), 'https://www.gstatic.com/antigravity/icons/gemini-light.svg');
+
+    // 4. Error fallback: if light uri errors, falls back to darkUri -> if all remote + DOM candidates error, falls back to vector SVG
+    lightImg.dispatchEvent({ type: 'error' });
+    const fb1 = ctrl.topbar.shadow.querySelector('.agt-gem-native-color');
+    assert.equal(fb1?.getAttribute('src'), 'https://www.gstatic.com/antigravity/icons/gemini-dark.svg');
+    fb1.dispatchEvent({ type: 'error' });
+    const fb2 = ctrl.topbar.shadow.querySelector('.agt-gem-native-color');
+    assert.equal(fb2?.getAttribute('src'), 'data:image/svg+xml;base64,RE9NX0dFTUlOSQ==');
+    fb2.dispatchEvent({ type: 'error' });
+    assert.equal(ctrl.topbar.shadow.querySelector('.agt-gem-native-color'), null);
+    assert.ok(ctrl.topbar.shadow.querySelector('svg[data-symbol="gemini"]'));
+  } finally {
+    ctrl.dispose();
+  }
+});

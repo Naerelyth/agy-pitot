@@ -316,6 +316,7 @@ function buildPreviewHtml() {
                     <button type="button" class="agy-plus-btn" aria-label="Add context" data-host-tip="Add Context">${ICONS.plusAttach}</button>
                     <div class="agy-footer-model-wrap flex items-center min-w-0">
                       <button type="button" id="main-model-trigger" class="agy-model-selector-btn" data-testid="model-selector-trigger" data-model-label="Gemini 4 Neon Extra" data-context-window="512K" aria-label="Select model, current: Gemini 4 Neon Extra" data-host-tip="Select Model|Ctrl+M">
+                        <img data-icon="" data-testid="model-selector-icon" src="${ICONS.geminiModelDataUri}" alt="" aria-hidden="true" draggable="false" width="14" height="14" style="width:14px;height:14px;flex-shrink:0;object-fit:contain;"/>
                         <span class="agy-model-label-txt"><span id="main-model-name">Gemini 4 Neon</span><span id="main-model-effort" class="agy-model-effort"> Extra</span></span>
                         <span id="main-model-low-quota" class="agy-model-quota-warn" title="Your quota for this model is running low." hidden>${ICONS.speedLow}</span>
                         ${ICONS.chevronDown}

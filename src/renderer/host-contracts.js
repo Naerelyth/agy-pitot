@@ -185,6 +185,21 @@
     return stripModelContextWindowSuffix(trigger.textContent) || null;
   }
 
+  function extractGeminiIconFromAnchors(anchors) {
+    if (!Array.isArray(anchors)) return null;
+    for (const a of anchors) {
+      if (!a?.trigger || !/\bgemini\b/i.test(a.modelHint || '')) continue;
+      const img =
+        a.trigger.querySelector?.('[data-testid="model-selector-icon"]') ||
+        a.trigger.querySelector?.('img[data-icon]');
+      const raw = img?.getAttribute?.('src') || img?.src || '';
+      if (typeof raw === 'string' && /^(?:data:image\/|https:\/\/)/i.test(raw.trim())) {
+        return raw.trim();
+      }
+    }
+    return null;
+  }
+
   function parseIndicatorBool(val) {
     if (typeof val === 'boolean') return val;
     if (typeof val === 'string') {
@@ -316,6 +331,7 @@
     isComposerHostEl,
     parseContextWindowHint,
     extractModelHint,
+    extractGeminiIconFromAnchors,
     parseIndicatorBool,
     createHostIndicatorGate
   };

@@ -68,14 +68,7 @@
     const shadow = host.attachShadow({ mode: 'open' });
     uiKit.setHtml(
       shadow,
-      `
-      <style>${styles.SHARED_CSS}${styles.SUBAGENT_BADGE_CSS}</style>
-      <span class="agt-tl-badge">
-        <span data-slot="tl-ring"></span>
-        <span class="agt-num agt-tl-pct" data-slot="tl-pct"></span>
-        <span class="agt-tl-model" data-slot="tl-model"></span>
-      </span>
-    `
+      `<style>${styles.SHARED_CSS}${styles.SUBAGENT_BADGE_CSS}</style><span class="agt-tl-badge"><span data-slot="tl-ring"></span><span class="agt-num agt-tl-pct" data-slot="tl-pct"></span><span class="agt-tl-model" data-slot="tl-model"></span></span>`
     );
 
     const slotRing = shadow.querySelector('[data-slot="tl-ring"]');
@@ -239,26 +232,7 @@
 
     uiKit.setHtml(
       shadow,
-      `
-      <style>${styles.SHARED_CSS}${styles.COMPOSER_CSS}</style>
-      <div class="agt-comp-row" data-compact="false" data-density="full" data-fallback="false">
-        <span class="agt-model-pill" data-slot="subagent-model" hidden></span>
-        <button type="button" class="agt-trigger" data-trigger="context" aria-expanded="false" data-empty="true" aria-label="Context window" data-tip="Context window">
-          <span data-slot="ctx-ring">${styles.buildSvgRing({ size: 16, strokeWidth: 1.75, fraction: 0, color: currentPalette.contextLevels.unknown, trackColor: currentPalette.track })}</span>
-          <span class="agt-num agt-trigger-val" data-slot="ctx-pct"></span>
-        </button>
-        <button type="button" class="agt-trigger" data-trigger="session" aria-expanded="false" data-empty="true" aria-label="Session stats" data-tip="Session stats">
-          ${composerCards.buildSpeedIconSvg()}
-          <span class="agt-num agt-trigger-val" data-slot="session-val"></span>
-        </button>
-        <button type="button" class="agt-trigger" data-trigger="subagents" aria-expanded="false" data-hidden="true" hidden aria-label="Subagents" data-tip="Subagents">
-          ${composerCards.buildSubagentIconSvg()}
-          <span class="agt-num agt-trigger-val" data-slot="sub-badge">0</span>
-        </button>
-      </div>
-      <div class="agt-popover" popover="manual" data-open="false" hidden></div>
-      <div class="agt-tip" role="tooltip" popover="manual" data-open="false" data-multiline="false" hidden></div>
-    `
+      `<style>${styles.SHARED_CSS}${styles.COMPOSER_CSS}</style><div class="agt-comp-row" data-compact="false" data-density="full" data-fallback="false"><span class="agt-model-pill" data-slot="subagent-model" hidden></span><button type="button" class="agt-trigger" data-trigger="context" aria-expanded="false" data-empty="true" aria-label="Context window" data-tip="Context window"><span data-slot="ctx-ring">${styles.buildSvgRing({ size: 16, strokeWidth: 1.75, fraction: 0, color: currentPalette.contextLevels.unknown, trackColor: currentPalette.track })}</span><span class="agt-num agt-trigger-val" data-slot="ctx-pct"></span></button><button type="button" class="agt-trigger" data-trigger="session" aria-expanded="false" data-empty="true" aria-label="Session stats" data-tip="Session stats">${composerCards.buildSpeedIconSvg()}<span class="agt-num agt-trigger-val" data-slot="session-val"></span></button><button type="button" class="agt-trigger" data-trigger="subagents" aria-expanded="false" data-hidden="true" hidden aria-label="Subagents" data-tip="Subagents">${composerCards.buildSubagentIconSvg()}<span class="agt-num agt-trigger-val" data-slot="sub-badge">0</span></button></div><div class="agt-popover" popover="manual" data-open="false" hidden></div><div class="agt-tip" role="tooltip" popover="manual" data-open="false" data-multiline="false" hidden></div>`
     );
 
     const rowEl = shadow.querySelector('.agt-comp-row');

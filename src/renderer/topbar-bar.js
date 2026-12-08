@@ -75,34 +75,6 @@
     return { name, multiplier, style, title: full || short };
   }
 
-  function buildPlanSymbolSvg(planStyle) {
-    if (planStyle.startsWith('ultra')) {
-      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.5 3.2L12.3 8.1L17.2 9.9L12.3 11.7L10.5 16.6L8.7 11.7L3.8 9.9L8.7 8.1L10.5 3.2Z"/><path d="M18.2 13.4L19.1 15.9L21.6 16.8L19.1 17.7L18.2 20.2L17.3 17.7L14.8 16.8L17.3 15.9L18.2 13.4Z"/><path d="M18.5 3.6L19.1 5.3L20.8 5.9L19.1 6.5L18.5 8.2L17.9 6.5L16.2 5.9L17.9 5.3L18.5 3.6Z"/></svg>';
-    }
-    if (planStyle === 'pro') {
-      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.2 5.8L12.25 11.1L17.5 13.15L12.25 15.2L10.2 20.5L8.15 15.2L2.9 13.15L8.15 11.1L10.2 5.8Z"/><path d="M18.3 2.5L19.35 5.15L22 6.2L19.35 7.25L18.3 9.9L17.25 7.25L14.6 6.2L17.25 5.15L18.3 2.5Z"/></svg>';
-    }
-    if (planStyle === 'plus') {
-      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2L14.45 9.55L20.8 12L14.45 14.45L12 20.8L9.55 14.45L3.2 12L9.55 9.55L12 3.2Z"/></svg>';
-    }
-    if (planStyle === 'team') {
-      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.8L19.5 5.8V11.4C19.5 16.1 16.3 19.8 12 21.3C7.7 19.8 4.5 16.1 4.5 11.4V5.8L12 2.8ZM12 7L13.45 10.15L16.6 11.6L13.45 13.05L12 16.2L10.55 13.05L7.4 11.6L10.55 10.15L12 7Z"/></svg>';
-    }
-    return '';
-  }
-
-  function buildQuotaWindowIconSvg(bucket) {
-    const key = String(bucket?.windowKey || '').toLowerCase();
-    const lbl = String(bucket?.label || '').toLowerCase();
-    if (key === '7d' || /week|7\s*d/.test(lbl)) {
-      return '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" data-win-icon="7d" aria-hidden="true"><rect x="2.25" y="3.25" width="11.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.35"/><path d="M2.25 6.5h11.5M5.5 1.8v2.4M10.5 1.8v2.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
-    }
-    if (key === '5h' || /5\s*h|hour|\dh\b/.test(lbl)) {
-      return '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" data-win-icon="5h" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.35"/><path d="M8 4.6V8l2.2 1.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    }
-    return '';
-  }
-
   function createTopbarBar({
     doc = document,
     win = typeof window !== 'undefined' ? window : null,
@@ -130,17 +102,7 @@
 
     uiKit.setHtml(
       shadow,
-      `
-      <style>${styles.SHARED_CSS}${styles.TOPBAR_CSS}</style>
-      <div class="agt-topbar-group" data-placement="right">
-        <button type="button" class="agt-topbar-trigger" data-trigger="telemetry" data-has-pct="false" data-alert="calm" aria-expanded="false" aria-label="Quota & Usage">
-          <span class="agt-ring-slot" data-slot="ring-5h">${styles.buildDualArcGaugeSvg({ fraction5h: 0, fraction7d: 0 })}</span>
-          <span class="agt-tb-pct agt-num" data-slot="tb-pct" hidden></span>
-        </button>
-      </div>
-      <div class="agt-popover" popover="manual" data-open="false" hidden></div>
-      <div class="agt-tip agt-tb-tip" role="tooltip" popover="manual" data-open="false" data-multiline="false" hidden></div>
-    `
+      `<style>${styles.SHARED_CSS}${styles.TOPBAR_CSS}</style><div class="agt-topbar-group" data-placement="right"><button type="button" class="agt-topbar-trigger" data-trigger="telemetry" data-has-pct="false" data-alert="calm" aria-expanded="false" aria-label="Quota & Usage"><span class="agt-ring-slot" data-slot="ring-5h">${styles.buildDualArcGaugeSvg({ fraction5h: 0, fraction7d: 0 })}</span><span class="agt-tb-pct agt-num" data-slot="tb-pct" hidden></span></button></div><div class="agt-popover" popover="manual" data-open="false" hidden></div><div class="agt-tip agt-tb-tip" role="tooltip" popover="manual" data-open="false" data-multiline="false" hidden></div>`
     );
 
     const groupEl = shadow.querySelector('.agt-topbar-group');
@@ -162,6 +124,18 @@
     let todayData = null;
     let usageState = { data: null, profile: null, loading: false, error: null };
     let activeProfile = null;
+    let rpcGeminiIcon = null;
+    const domGeminiIcon = { dark: null, light: null };
+    const loadedIconUris = new Set();
+    const failedIconUris = new Set();
+
+    function resolveNativeGeminiIconSrc() {
+      const cands =
+        currentTheme === 'light'
+          ? [rpcGeminiIcon?.uri, rpcGeminiIcon?.darkUri, domGeminiIcon.light, domGeminiIcon.dark]
+          : [rpcGeminiIcon?.darkUri, rpcGeminiIcon?.uri, domGeminiIcon.dark, domGeminiIcon.light];
+      return cands.find((u) => u && !failedIconUris.has(u)) || null;
+    }
 
     function applyIncomingProfile(next) {
       if (!next || typeof next !== 'object') return;
@@ -400,7 +374,7 @@
     function renderAccountHeader() {
       const profile = resolveProfile();
       const tier = parseTierPresentation(profile);
-      const symbolSvg = tier.name ? buildPlanSymbolSvg(tier.style) : '';
+      const symbolSvg = tier.name ? styles.buildPlanSymbolSvg(tier.style) : '';
       const symbolHtml = symbolSvg
         ? `<span class="agt-plan-symbol" aria-hidden="true">${symbolSvg}</span>`
         : '';
@@ -421,36 +395,17 @@
         ? `<img class="agt-avatar" src="${styles.escapeHtml(profile.avatarDataUrl)}" alt="avatar"/>`
         : `<span class="agt-avatar">${styles.escapeHtml(profile.initials || '?')}</span>`;
 
-      return `
-        <div class="agt-account-head">
-          <div class="agt-profile">
-            ${avatarHtml}
-            <div class="agt-profile-info">
-              <div class="agt-profile-name">${styles.escapeHtml(profile.name)}</div>
-              <div class="agt-profile-mail">${styles.escapeHtml(profile.email || 'Antigravity Desktop')}</div>
-            </div>
-          </div>
-          ${badgeHtml}
-        </div>
-      `;
+      return `<div class="agt-account-head"><div class="agt-profile">${avatarHtml}<div class="agt-profile-info"><div class="agt-profile-name">${styles.escapeHtml(profile.name)}</div><div class="agt-profile-mail">${styles.escapeHtml(profile.email || 'Antigravity Desktop')}</div></div></div>${badgeHtml}</div>`;
     }
 
     function renderPanelHeader() {
       const q = quotaState.data;
-      const tabsHtml = `
-        <div class="agt-tab-seg">
-          <button type="button" class="agt-tab-btn" data-tab="quota" data-active="${String(activeTab === 'quota')}">Quota</button>
-          <button type="button" class="agt-tab-btn" data-tab="usage" data-active="${String(activeTab === 'usage')}">Usage</button>
-        </div>
-      `;
+      const tabsHtml = `<div class="agt-tab-seg"><button type="button" class="agt-tab-btn" data-tab="quota" data-active="${String(activeTab === 'quota')}">Quota</button><button type="button" class="agt-tab-btn" data-tab="usage" data-active="${String(activeTab === 'usage')}">Usage</button></div>`;
 
       let rightHtml;
       if (activeTab === 'quota') {
         const updatedTxt = q?.updatedAtMs ? `Updated ${styles.formatTimeHHMM(q.updatedAtMs)}` : '—';
-        rightHtml = `
-          <span class="agt-muted agt-num agt-updated-lbl">${styles.escapeHtml(updatedTxt)}</span>
-          <button type="button" class="agt-icon-btn" data-action="refresh-quota" aria-label="Refresh quota" data-tip="Refresh quota">↻</button>
-        `;
+        rightHtml = `<span class="agt-muted agt-num agt-updated-lbl">${styles.escapeHtml(updatedTxt)}</span><button type="button" class="agt-icon-btn" data-action="refresh-quota" aria-label="Refresh quota" data-tip="Refresh quota">↻</button>`;
       } else {
         const PERIOD_LABELS = { '7D': '7 Days', '30D': '30 Days', ALL: 'All' };
         const segHtml = ['7D', '30D', 'ALL']
@@ -462,12 +417,7 @@
         rightHtml = `<div class="agt-seg">${segHtml}</div>`;
       }
 
-      return `
-        <div class="agt-panel-head">
-          <div class="agt-head-left">${tabsHtml}</div>
-          <div class="agt-head-right">${rightHtml}</div>
-        </div>
-      `;
+      return `<div class="agt-panel-head"><div class="agt-head-left">${tabsHtml}</div><div class="agt-head-right">${rightHtml}</div></div>`;
     }
 
     function renderQuotaBody() {
@@ -506,22 +456,11 @@
                 : resetTime
                   ? `<span class="agt-q-phrase"><span class="agt-q-time">${styles.escapeHtml(resetTime)}</span></span>`
                   : '<span class="agt-q-phrase"></span>';
-              const winIconSvg = buildQuotaWindowIconSvg(b);
+              const winIconSvg = styles.buildQuotaWindowIconSvg(b);
               const winIconHtml = winIconSvg
                 ? `<span class="agt-win-icon" aria-hidden="true">${winIconSvg}</span>`
                 : '';
-              return `
-                <div class="agt-win-row">
-                  <div class="agt-win-top">
-                    <span class="agt-win-lbl">${winIconHtml}<span>${styles.escapeHtml(b.label)}</span></span>
-                    <span class="agt-quota-meta agt-num">
-                      ${resetPhraseHtml}
-                      <span class="agt-q-pct"${pctTone ? ` data-tone="${pctTone}"` : ''}>${pctStr}</span>
-                    </span>
-                  </div>
-                  <div class="agt-bar-track"><div class="agt-bar-fill" style="width:${fillW}%;background:${barColor};"></div></div>
-                </div>
-              `;
+              return `<div class="agt-win-row"><div class="agt-win-top"><span class="agt-win-lbl">${winIconHtml}<span>${styles.escapeHtml(b.label)}</span></span><span class="agt-quota-meta agt-num">${resetPhraseHtml}<span class="agt-q-pct"${pctTone ? ` data-tone="${pctTone}"` : ''}>${pctStr}</span></span></div><div class="agt-bar-track"><div class="agt-bar-fill" style="width:${fillW}%;background:${barColor};"></div></div></div>`;
             })
             .join('');
 
@@ -547,21 +486,10 @@
 
           const footHtml =
             pool.bucket7d || pool.weeklyCycle || pool.cycleUsage
-              ? `<div class="agt-pool-foot agt-num">
-                   <span class="agt-muted">Last reset: ${styles.escapeHtml(lastResetStr)}</span>
-                   ${rightFootHtml}
-                 </div>`
+              ? `<div class="agt-pool-foot agt-num"><span class="agt-muted">Last reset: ${styles.escapeHtml(lastResetStr)}</span>${rightFootHtml}</div>`
               : '';
 
-          return `
-            <div class="agt-sec agt-pool-sec">
-              <div class="agt-pool-head">
-                <span class="agt-pool-title">${activeDot}<span>${styles.escapeHtml(pool.title)}</span></span>
-              </div>
-              ${bars || '<div class="agt-muted">No window data</div>'}
-              ${footHtml}
-            </div>
-          `;
+          return `<div class="agt-sec agt-pool-sec"><div class="agt-pool-head"><span class="agt-pool-title">${activeDot}<span>${styles.escapeHtml(pool.title)}</span></span></div>${bars || '<div class="agt-muted">No window data</div>'}${footHtml}</div>`;
         })
         .join('');
     }
@@ -655,41 +583,7 @@
       const perChatSub =
         sum.activeChats > 0 ? `across ${sum.activeChats} ${sum.activeChats === 1 ? 'chat' : 'chats'}` : 'per session';
 
-      const summaryHtml = `
-        <div class="agt-sec agt-u-ledger">
-          <div class="agt-u-hero-main">
-            <div class="agt-u-hero-tok">
-              <span class="agt-u-hero-big agt-num">${styles.formatTokensOneDecimal(ledgerTokens)}</span>
-              <span class="agt-u-hero-unit">tokens</span>
-            </div>
-            <div class="agt-u-hero-cost">
-              ${isLedgerUnpriced ? '' : '<span class="agt-est-tag">Est. Cost</span>'}
-              <span class="agt-u-hero-usd agt-num"${isLedgerUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(ledgerCostStr)}</span>
-            </div>
-          </div>
-          <div class="agt-u-hero-sub">
-            <span class="agt-muted agt-num">${styles.escapeHtml(metaBits.join(' · '))}</span>
-            ${hitHtml}
-          </div>
-          <div class="agt-u-rhythm">
-            <div class="agt-u-rhythm-col">
-              <span class="agt-u-rhythm-lbl">Today</span>
-              <span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(todayTok)}</span>
-              <span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(todaySub)}</span>
-            </div>
-            <div class="agt-u-rhythm-col">
-              <span class="agt-u-rhythm-lbl">Daily Avg</span>
-              <span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(dailyAvgVal)}</span>
-              <span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(dailyAvgSub)}</span>
-            </div>
-            <div class="agt-u-rhythm-col">
-              <span class="agt-u-rhythm-lbl">Per Chat</span>
-              <span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(sum.avgPerChatTokens)}</span>
-              <span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(perChatSub)}</span>
-            </div>
-          </div>
-        </div>
-      `;
+      const summaryHtml = `<div class="agt-sec agt-u-ledger"><div class="agt-u-hero-main"><div class="agt-u-hero-tok"><span class="agt-u-hero-big agt-num">${styles.formatTokensOneDecimal(ledgerTokens)}</span><span class="agt-u-hero-unit">tokens</span></div><div class="agt-u-hero-cost">${isLedgerUnpriced ? '' : '<span class="agt-est-tag">Est. Cost</span>'}<span class="agt-u-hero-usd agt-num"${isLedgerUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(ledgerCostStr)}</span></div></div><div class="agt-u-hero-sub"><span class="agt-muted agt-num">${styles.escapeHtml(metaBits.join(' · '))}</span>${hitHtml}</div><div class="agt-u-rhythm"><div class="agt-u-rhythm-col"><span class="agt-u-rhythm-lbl">Today</span><span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(todayTok)}</span><span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(todaySub)}</span></div><div class="agt-u-rhythm-col"><span class="agt-u-rhythm-lbl">Daily Avg</span><span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(dailyAvgVal)}</span><span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(dailyAvgSub)}</span></div><div class="agt-u-rhythm-col"><span class="agt-u-rhythm-lbl">Per Chat</span><span class="agt-u-rhythm-val agt-num">${styles.formatTokensOneDecimal(sum.avgPerChatTokens)}</span><span class="agt-u-rhythm-sub agt-num">${styles.escapeHtml(perChatSub)}</span></div></div></div>`;
 
       const palette = currentPalette;
       const maxDayTok = hm.reduce((m, d) => Math.max(m, d.totalTokens || 0), 0);
@@ -727,19 +621,7 @@
               if (m.callCount > 0) tipBits.push(`${m.callCount} ${m.callCount === 1 ? 'call' : 'calls'}`);
               if (m.sessionCount > 0) tipBits.push(`${m.sessionCount} ${m.sessionCount === 1 ? 'chat' : 'chats'}`);
               const tipAttr = tipBits.length ? ` data-tip="${styles.escapeHtml(tipBits.join(' · '))}"` : '';
-              return `
-                <div class="agt-model-row"${tipAttr}>
-                  <div class="agt-model-top">
-                    <span>${styles.escapeHtml(m.displayName)}</span>
-                    <span class="agt-usage-meta agt-num">
-                      <span class="agt-u-share">${sharePct}%</span>
-                      <span class="agt-u-tok">${styles.formatTokensOneDecimal(m.totalTokens)}</span>
-                      <span class="agt-u-usd"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</span>
-                    </span>
-                  </div>
-                  <div class="agt-bar-track"><div class="agt-bar-fill" style="width:${barW}%"></div></div>
-                </div>
-              `;
+              return `<div class="agt-model-row"${tipAttr}><div class="agt-model-top"><span>${styles.escapeHtml(m.displayName)}</span><span class="agt-usage-meta agt-num"><span class="agt-u-share">${sharePct}%</span><span class="agt-u-tok">${styles.formatTokensOneDecimal(m.totalTokens)}</span><span class="agt-u-usd"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</span></span></div><div class="agt-bar-track"><div class="agt-bar-fill" style="width:${barW}%"></div></div></div>`;
             })
             .join('')
         : '<div class="agt-muted">No model activity in selection</div>';
@@ -754,18 +636,7 @@
               const ageTag = ageStr && ageStr !== '—' ? ` · ${ageStr}` : '';
               const usdStr = styles.formatUsd(t.costUsd, { isPriced: t.isPriced, hasUnpriced: t.hasUnpriced });
               const isUnpriced = usdStr === 'Unpriced';
-              return `
-                <div class="agt-top-item">
-                  <div class="agt-top-main">
-                    <div class="agt-top-title" title="${styles.escapeHtml(t.title)}">${styles.escapeHtml(t.title)}</div>
-                    <div class="agt-top-sub">${styles.escapeHtml(t.primaryModel?.displayName || 'Unknown')}${styles.escapeHtml(subTag)}${styles.escapeHtml(ageTag)}</div>
-                  </div>
-                  <div class="agt-top-side agt-num">
-                    <div class="agt-top-tok">${styles.formatTokensOneDecimal(t.totalTokens)}</div>
-                    <div class="agt-top-cost"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</div>
-                  </div>
-                </div>
-              `;
+              return `<div class="agt-top-item"><div class="agt-top-main"><div class="agt-top-title" title="${styles.escapeHtml(t.title)}">${styles.escapeHtml(t.title)}</div><div class="agt-top-sub">${styles.escapeHtml(t.primaryModel?.displayName || 'Unknown')}${styles.escapeHtml(subTag)}${styles.escapeHtml(ageTag)}</div></div><div class="agt-top-side agt-num"><div class="agt-top-tok">${styles.formatTokensOneDecimal(t.totalTokens)}</div><div class="agt-top-cost"${isUnpriced ? ' data-unpriced="true"' : ''}>${styles.escapeHtml(usdStr)}</div></div></div>`;
             })
             .join('')
         : '<div class="agt-muted">No sessions in selection</div>';
@@ -774,25 +645,7 @@
         ? `<span class="agt-badge"><span>${styles.escapeHtml(styles.formatDateShort(selectedDateKey))}</span><button type="button" class="agt-badge-close" data-action="clear-day">×</button></span>`
         : '';
 
-      return `
-        ${summaryHtml}
-        <div class="agt-sec">
-          <div class="agt-sec-head">
-            <span>Daily Activity</span>
-            <span class="agt-sec-head-actions"><span class="agt-sec-head-muted" data-slot="heat-detail">${renderHeatmapDetailLine(hm)}</span>${dayFilterPill}</span>
-          </div>
-          <div class="agt-dots">${dotsHtml}</div>
-          ${axisHtml}
-        </div>
-        <div class="agt-sec">
-          <div class="agt-sec-head"><span>Models</span><span class="agt-sec-head-muted agt-num">${byModel.length ? `${byModel.length} used` : ''}</span></div>
-          <div class="agt-model-list">${modelsHtml}</div>
-        </div>
-        <div class="agt-sec">
-          <div class="agt-sec-head"><span>Top Sessions</span><span class="agt-sec-head-muted">incl. subagents</span></div>
-          <div class="agt-top-list">${topHtml}</div>
-        </div>
-      `;
+      return `${summaryHtml}<div class="agt-sec"><div class="agt-sec-head"><span>Daily Activity</span><span class="agt-sec-head-actions"><span class="agt-sec-head-muted" data-slot="heat-detail">${renderHeatmapDetailLine(hm)}</span>${dayFilterPill}</span></div><div class="agt-dots">${dotsHtml}</div>${axisHtml}</div><div class="agt-sec"><div class="agt-sec-head"><span>Models</span><span class="agt-sec-head-muted agt-num">${byModel.length ? `${byModel.length} used` : ''}</span></div><div class="agt-model-list">${modelsHtml}</div></div><div class="agt-sec"><div class="agt-sec-head"><span>Top Sessions</span><span class="agt-sec-head-muted">incl. subagents</span></div><div class="agt-top-list">${topHtml}</div></div>`;
     }
 
     function renderPopover({ resetScroll = false } = {}) {
@@ -979,9 +832,15 @@
       const w7 = quotaState.data?.summaryRings?.window7d || null;
       const tightestPct = resolveTightestPercent(w5, w7);
       const pillTone = getQuotaTone(tightestPct);
+      const nativeIconSrc = resolveNativeGeminiIconSrc();
+      const nativeIconReady = Boolean(
+        nativeIconSrc && (/^data:image\//i.test(nativeIconSrc) || loadedIconUris.has(nativeIconSrc))
+      );
       uiKit.setHtml(
         slotRing5h,
         styles.buildDualArcGaugeSvg({
+          nativeIconSrc,
+          nativeIconReady,
           fraction5h: w5 ? w5.remainingFraction : 0,
           fraction7d: w7 ? w7.remainingFraction : 0,
           tone5h: getQuotaTone(w5?.percent ?? null),
@@ -991,6 +850,24 @@
           hovered: isTriggerHovered && !isPopupBlockingTips()
         })
       );
+      if (nativeIconSrc) {
+        const imgEl = slotRing5h?.querySelector?.('.agt-gem-native-color');
+        if (imgEl) {
+          const markReady = () => {
+            loadedIconUris.add(nativeIconSrc);
+            imgEl.parentElement?.setAttribute?.('data-native-ready', 'true');
+          };
+          if (!nativeIconReady && imgEl.complete && Number(imgEl.naturalWidth) > 0) markReady();
+          imgEl.addEventListener?.('load', markReady);
+          imgEl.addEventListener?.('error', () => {
+            if (!failedIconUris.has(nativeIconSrc)) {
+              failedIconUris.add(nativeIconSrc);
+              loadedIconUris.delete(nativeIconSrc);
+              renderQuotaRings();
+            }
+          });
+        }
+      }
       if (slotPct) {
         if (tightestPct !== null) {
           slotPct.textContent = `${tightestPct}%`;
@@ -1006,9 +883,21 @@
       syncTriggerTooltip();
     }
 
+    function setHostGeminiIcon(src, hostTheme = currentTheme) {
+      const clean = styles.sanitizeModelIconUri(src);
+      if (!clean) return;
+      const bucket = styles.normalizeTheme(hostTheme) === 'light' ? 'light' : 'dark';
+      if (domGeminiIcon[bucket] === clean) return;
+      domGeminiIcon[bucket] = clean;
+      failedIconUris.delete(clean);
+      renderQuotaRings();
+    }
+
     function updateQuota(snap, { loading = false, error = null } = {}) {
       quotaState = { data: snap || quotaState.data, loading, error };
       if (snap?.profile) applyIncomingProfile(snap.profile);
+      const nextGem = styles.resolveGeminiIconDetails(snap);
+      if (nextGem) rpcGeminiIcon = nextGem;
       renderQuotaRings();
       if (isOpen) renderPopover();
     }
@@ -1044,6 +933,7 @@
       shadow,
       setPlacement,
       setTheme,
+      setHostGeminiIcon,
       getTheme: () => currentTheme,
       updateQuota,
       updateToday,

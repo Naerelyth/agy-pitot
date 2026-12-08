@@ -278,65 +278,14 @@
 
     const tokBlockHtml =
       sumTok > 0 || sectionClass === 'agt-sec'
-        ? `
-        <div class="${sectionClass}">
-          <div class="agt-sec-head agt-sec-head-muted">
-            <span>Tokens &amp; Cache</span>
-            ${
-              hitSpanHtml || cacheWinInlineHtml
-                ? `<span class="agt-sec-head-meta agt-num">${hitSpanHtml}${cacheWinInlineHtml}</span>`
-                : ''
-            }
-          </div>
-          <div class="agt-stack-bar">
-            <div style="width:${wCache.toFixed(2)}%;background:${palette.iceBlue};"></div>
-            <div style="width:${wInput.toFixed(2)}%;background:${palette.inputSegment};"></div>
-            <div style="width:${wOutput.toFixed(2)}%;background:${palette.contextLevels.orange};"></div>
-          </div>
-          <div class="agt-tok-mix">
-            <div class="agt-tok-col" data-tip="${styles.escapeHtml(cacheTip)}">
-              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cache</span></div>
-              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(cacheTok)}</div>
-              ${renderTokSub(cacheSub)}
-            </div>
-            <div class="agt-tok-col" data-tip="${styles.escapeHtml(inputTip)}">
-              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>Input</span></div>
-              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(inputTok)}</div>
-              ${renderTokSub(inputSub)}
-            </div>
-            <div class="agt-tok-col" data-tip="${styles.escapeHtml(outputTip)}">
-              <div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.contextLevels.orange};"></span><span>Output</span></div>
-              <div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(outputTok)}</div>
-              ${renderTokSub(outputSub)}
-            </div>
-          </div>
-        </div>`
+        ? `<div class="${sectionClass}"><div class="agt-sec-head agt-sec-head-muted"><span>Tokens &amp; Cache</span>${hitSpanHtml || cacheWinInlineHtml ? `<span class="agt-sec-head-meta agt-num">${hitSpanHtml}${cacheWinInlineHtml}</span>` : ''}</div><div class="agt-stack-bar"><div style="width:${wCache.toFixed(2)}%;background:${palette.iceBlue};"></div><div style="width:${wInput.toFixed(2)}%;background:${palette.inputSegment};"></div><div style="width:${wOutput.toFixed(2)}%;background:${palette.contextLevels.orange};"></div></div><div class="agt-tok-mix"><div class="agt-tok-col" data-tip="${styles.escapeHtml(cacheTip)}"><div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cache</span></div><div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(cacheTok)}</div>${renderTokSub(cacheSub)}</div><div class="agt-tok-col" data-tip="${styles.escapeHtml(inputTip)}"><div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>Input</span></div><div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(inputTok)}</div>${renderTokSub(inputSub)}</div><div class="agt-tok-col" data-tip="${styles.escapeHtml(outputTip)}"><div class="agt-tok-lbl"><span class="agt-dot" style="background:${palette.contextLevels.orange};"></span><span>Output</span></div><div class="agt-tok-val agt-num">${styles.formatTokensOneDecimal(outputTok)}</div>${renderTokSub(outputSub)}</div></div></div>`
         : '';
 
     const hasAnyPerf =
       hasLatestSpeed || hasAvgSpeed || hasP50Ttft || hasAvgTtft || (activeTimeMs !== null && activeTimeMs > 0);
     const perfBlockHtml =
       !omitEmptyPerf || hasAnyPerf
-        ? `
-        <div class="${sectionClass}">
-          <div class="agt-tri-row">
-            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(speedTip)}">
-              <div class="agt-tri-lbl"><span>Speed</span></div>
-              <div class="agt-tri-val agt-num">${styles.escapeHtml(primarySpeedStr)}</div>
-              ${renderTriSub(speedSub)}
-            </div>
-            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(ttftTip)}">
-              <div class="agt-tri-lbl"><span>TTFT</span></div>
-              <div class="agt-tri-val agt-num">${styles.escapeHtml(primaryTtftStr)}</div>
-              ${renderTriSub(ttftSub)}
-            </div>
-            <div class="agt-tri-cell" data-tip="${styles.escapeHtml(timeTip)}">
-              <div class="agt-tri-lbl"><span>Active Time</span></div>
-              <div class="agt-tri-val agt-num">${styles.escapeHtml(styles.formatDurationCompact(activeTimeMs))}</div>
-              ${renderTriSub(timeSub)}
-            </div>
-          </div>
-        </div>`
+        ? `<div class="${sectionClass}"><div class="agt-tri-row"><div class="agt-tri-cell" data-tip="${styles.escapeHtml(speedTip)}"><div class="agt-tri-lbl"><span>Speed</span></div><div class="agt-tri-val agt-num">${styles.escapeHtml(primarySpeedStr)}</div>${renderTriSub(speedSub)}</div><div class="agt-tri-cell" data-tip="${styles.escapeHtml(ttftTip)}"><div class="agt-tri-lbl"><span>TTFT</span></div><div class="agt-tri-val agt-num">${styles.escapeHtml(primaryTtftStr)}</div>${renderTriSub(ttftSub)}</div><div class="agt-tri-cell" data-tip="${styles.escapeHtml(timeTip)}"><div class="agt-tri-lbl"><span>Active Time</span></div><div class="agt-tri-val agt-num">${styles.escapeHtml(styles.formatDurationCompact(activeTimeMs))}</div>${renderTriSub(timeSub)}</div></div></div>`
         : '';
 
     return `${tokBlockHtml}${perfBlockHtml}`;
@@ -464,15 +413,7 @@
             })
             .join('');
           const moreModelsHtml = overflow > 0 ? `<div class="agt-kv-model-more">+${overflow} more</div>` : '';
-          return `
-            <div class="agt-sec agt-sec-models">
-              <div class="agt-sec-head agt-sec-head-muted">
-                <span>Models</span>
-                <span class="agt-num">${distinctModels.length} used</span>
-              </div>
-              <div class="agt-models-list">${modelItemsHtml}${moreModelsHtml}</div>
-            </div>
-          `;
+          return `<div class="agt-sec agt-sec-models"><div class="agt-sec-head agt-sec-head-muted"><span>Models</span><span class="agt-num">${distinctModels.length} used</span></div><div class="agt-models-list">${modelItemsHtml}${moreModelsHtml}</div></div>`;
         })()
       : '';
 
@@ -487,35 +428,7 @@
       sectionClass: 'agt-sec'
     });
 
-    return `
-      <div class="agt-card">
-        <div class="agt-card-head">
-          <span class="agt-card-title-wrap">
-            <span class="agt-card-title">Session</span>
-            ${headerStateHtml}
-          </span>
-          ${headerModelHtml}
-        </div>
-        <div class="agt-sec">
-          <div class="agt-hero-top">
-            <span class="agt-hero-tok">
-              <span class="agt-hero-val agt-num">${styles.formatTokensOneDecimal(heroTokens)}</span>
-              <span class="agt-hero-unit">tokens</span>
-            </span>
-            <span class="agt-hero-cost">
-              <span class="agt-est-tag">Est.</span>
-              <span class="agt-hero-val agt-num">${styles.escapeHtml(heroCostStr)}</span>
-            </span>
-          </div>
-          <div class="agt-hero-bot">
-            <span class="agt-muted agt-num agt-hero-turns">${styles.escapeHtml(turnsLabel)}</span>
-            ${heroRightSubHtml}
-          </div>
-        </div>
-        ${tokenAndPerfHtml}
-        ${modelsSectionHtml}
-      </div>
-    `;
+    return `<div class="agt-card"><div class="agt-card-head"><span class="agt-card-title-wrap"><span class="agt-card-title">Session</span>${headerStateHtml}</span>${headerModelHtml}</div><div class="agt-sec"><div class="agt-hero-top"><span class="agt-hero-tok"><span class="agt-hero-val agt-num">${styles.formatTokensOneDecimal(heroTokens)}</span><span class="agt-hero-unit">tokens</span></span><span class="agt-hero-cost"><span class="agt-est-tag">Est.</span><span class="agt-hero-val agt-num">${styles.escapeHtml(heroCostStr)}</span></span></div><div class="agt-hero-bot"><span class="agt-muted agt-num agt-hero-turns">${styles.escapeHtml(turnsLabel)}</span>${heroRightSubHtml}</div></div>${tokenAndPerfHtml}${modelsSectionHtml}</div>`;
   }
 
   function renderOrchestratorRows(modelContexts, palette) {
@@ -544,15 +457,7 @@
             : `${mc.label} compacted ${roleCompCount}×`;
           roleCompPill = `<span class="agt-orch-compact agt-num" data-tip="${styles.escapeHtml(compTip)}">${roleCompCount}×</span>`;
         }
-        return `
-          <div>
-            <div class="agt-orch-head">
-              <span class="agt-orch-role"><span>${styles.escapeHtml(mc.label)}</span><span class="agt-orch-model">${styles.escapeHtml(modelLabel)}</span>${roleCompPill}</span>
-              ${metaHtml}
-            </div>
-            <div class="agt-bar-track"><div class="agt-bar-fill" style="width:${barW.toFixed(1)}%;background:${fillColor};"></div></div>
-          </div>
-        `;
+        return `<div><div class="agt-orch-head"><span class="agt-orch-role"><span>${styles.escapeHtml(mc.label)}</span><span class="agt-orch-model">${styles.escapeHtml(modelLabel)}</span>${roleCompPill}</span>${metaHtml}</div><div class="agt-bar-track"><div class="agt-bar-fill" style="width:${barW.toFixed(1)}%;background:${fillColor};"></div></div></div>`;
       })
       .join('');
     return `<div class="agt-orch-list">${rows}</div>`;
@@ -638,29 +543,13 @@
         const pct = Number.isFinite(pctVal) ? pctVal : 0;
         const swatchColor = catColors[cat.key] || palette.iceBlue;
         const detail = resolveCategoryDetail(cat, ctx.breakdownSource !== 'host');
-        return `
-          <div class="agt-ctx-row" data-cat="${styles.escapeHtml(cat.key)}"${detail ? ` data-ctx-tip="${styles.escapeHtml(cat.key)}"` : ''}>
-            <span class="agt-ctx-lbl"><span class="agt-swatch" style="background:${swatchColor};"></span><span>${styles.escapeHtml(cat.label)}</span></span>
-            <span class="agt-ctx-meta agt-num">
-              <span class="agt-ctx-tok">${styles.formatTokensOneDecimal(cat.tokens)}</span>
-              <span class="agt-ctx-pct">${pct.toFixed(1)}%</span>
-            </span>
-          </div>
-        `;
+        return `<div class="agt-ctx-row" data-cat="${styles.escapeHtml(cat.key)}"${detail ? ` data-ctx-tip="${styles.escapeHtml(cat.key)}"` : ''}><span class="agt-ctx-lbl"><span class="agt-swatch" style="background:${swatchColor};"></span><span>${styles.escapeHtml(cat.label)}</span></span><span class="agt-ctx-meta agt-num"><span class="agt-ctx-tok">${styles.formatTokensOneDecimal(cat.tokens)}</span><span class="agt-ctx-pct">${pct.toFixed(1)}%</span></span></div>`;
       })
       .join('');
 
     const remainingRow =
       ctx.remainingTokens !== null && ctx.remainingTokens !== undefined && wl?.contextLimit
-        ? `
-          <div class="agt-ctx-row agt-muted">
-            <span class="agt-ctx-lbl"><span class="agt-swatch-hollow"></span><span>Remaining</span></span>
-            <span class="agt-ctx-meta agt-num">
-              <span class="agt-ctx-tok">${styles.formatTokensOneDecimal(ctx.remainingTokens)}</span>
-              <span class="agt-ctx-pct">${Number(ctx.remainingPercent || 0).toFixed(1)}%</span>
-            </span>
-          </div>
-        `
+        ? `<div class="agt-ctx-row agt-muted"><span class="agt-ctx-lbl"><span class="agt-swatch-hollow"></span><span>Remaining</span></span><span class="agt-ctx-meta agt-num"><span class="agt-ctx-tok">${styles.formatTokensOneDecimal(ctx.remainingTokens)}</span><span class="agt-ctx-pct">${Number(ctx.remainingPercent || 0).toFixed(1)}%</span></span></div>`
         : '';
 
     const promptSplitHtml =
@@ -668,45 +557,13 @@
         ? (() => {
             const hitPct = Math.max(0, Math.min(100, Number(ctx.promptSplit.cacheHitRate || 0) * 100));
             const newPct = Math.max(0, 100 - hitPct);
-            return `
-              <div class="agt-ctx-sublist">
-                <div class="agt-ctx-row">
-                  <span class="agt-ctx-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cached Prompt</span></span>
-                  <span class="agt-ctx-meta agt-num">
-                    <span class="agt-ctx-tok">${styles.formatTokensOneDecimal(ctx.promptSplit.cacheReadTokens)}</span>
-                    <span class="agt-ctx-pct">${hitPct.toFixed(1)}%</span>
-                  </span>
-                </div>
-                <div class="agt-ctx-row">
-                  <span class="agt-ctx-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>New Input</span></span>
-                  <span class="agt-ctx-meta agt-num">
-                    <span class="agt-ctx-tok">${styles.formatTokensOneDecimal(ctx.promptSplit.inputTokens)}</span>
-                    <span class="agt-ctx-pct">${newPct.toFixed(1)}%</span>
-                  </span>
-                </div>
-              </div>
-            `;
+            return `<div class="agt-ctx-sublist"><div class="agt-ctx-row"><span class="agt-ctx-lbl"><span class="agt-dot" style="background:${palette.iceBlue};"></span><span>Cached Prompt</span></span><span class="agt-ctx-meta agt-num"><span class="agt-ctx-tok">${styles.formatTokensOneDecimal(ctx.promptSplit.cacheReadTokens)}</span><span class="agt-ctx-pct">${hitPct.toFixed(1)}%</span></span></div><div class="agt-ctx-row"><span class="agt-ctx-lbl"><span class="agt-dot" style="background:${palette.inputDot};"></span><span>New Input</span></span><span class="agt-ctx-meta agt-num"><span class="agt-ctx-tok">${styles.formatTokensOneDecimal(ctx.promptSplit.inputTokens)}</span><span class="agt-ctx-pct">${newPct.toFixed(1)}%</span></span></div></div>`;
           })()
         : '';
 
     const barPct = wl?.ratio !== null && wl?.ratio !== undefined ? Math.round(wl.ratio * 100) : 0;
 
-    return `
-      <div class="agt-card agt-card-ctx">
-        <div class="agt-card-head">
-          <span class="agt-card-title-wrap"><span class="agt-card-title">Context</span>${sourceNote}${compPillHtml}</span>
-          <span class="agt-card-sub agt-num" ${headerTip ? `data-tip="${styles.escapeHtml(headerTip)}"` : ''}>${styles.escapeHtml(headerRight)}</span>
-        </div>
-        <div class="agt-sec agt-ctx-list">
-          <div class="agt-ctx-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${barPct}">${segs}</div>
-          ${rows}
-          ${remainingRow}
-          ${promptSplitHtml}
-          ${orchHtml}
-          ${trendHtml}
-        </div>
-      </div>
-    `;
+    return `<div class="agt-card agt-card-ctx"><div class="agt-card-head"><span class="agt-card-title-wrap"><span class="agt-card-title">Context</span>${sourceNote}${compPillHtml}</span><span class="agt-card-sub agt-num" ${headerTip ? `data-tip="${styles.escapeHtml(headerTip)}"` : ''}>${styles.escapeHtml(headerRight)}</span></div><div class="agt-sec agt-ctx-list"><div class="agt-ctx-bar" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${barPct}">${segs}</div>${rows}${remainingRow}${promptSplitHtml}${orchHtml}${trendHtml}</div></div>`;
   }
 
   function sortSubagentItemsRunningFirst(items) {
@@ -725,15 +582,7 @@
     const items = sortSubagentItemsRunningFirst(summary?.items || []);
     const subHead = summary ? `${summary.runningCount} active · ${summary.totalCount} total` : '0 total';
     if (!items.length) {
-      return `
-        <div class="agt-card">
-          <div class="agt-card-head">
-            <span class="agt-card-title">Subagents</span>
-            <span class="agt-card-sub agt-num">${subHead}</span>
-          </div>
-          <div class="agt-sec agt-muted">No subagents in this session</div>
-        </div>
-      `;
+      return `<div class="agt-card"><div class="agt-card-head"><span class="agt-card-title">Subagents</span><span class="agt-card-sub agt-num">${subHead}</span></div><div class="agt-sec agt-muted">No subagents in this session</div></div>`;
     }
 
     const countTip = `${summary.runningCount} active · ${summary.totalCount} total`;
@@ -834,42 +683,11 @@
           }
         }
 
-        return `
-          <div class="agt-sub-card" data-expanded="${String(isExpanded)}">
-            <button type="button" class="agt-sub-item" data-subagent-id="${styles.escapeHtml(item.conversationId)}" aria-expanded="${String(isExpanded)}">
-              <div class="agt-sub-top">
-                <span class="agt-sub-title-wrap"><span class="agt-sub-title">${styles.escapeHtml(item.title)}</span>${rolePill}</span>
-                <span class="agt-sub-badges">
-                  ${compPill}
-                  <span class="agt-sub-status"><span class="agt-dot" style="background:${dotColor}"></span><span>${styles.escapeHtml(item.status)}</span></span>
-                  <span class="agt-sub-chev" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span>
-                </span>
-              </div>
-              <div class="agt-sub-model-row">
-                <span class="agt-sub-model">${styles.escapeHtml(fullModel)}</span>
-                ${metaRightHtml}
-              </div>
-              <div class="agt-sub-bar"><div class="agt-sub-bar-fill" style="width:${barW.toFixed(1)}%;background:${barColor};"></div></div>
-              <div class="agt-sub-ctx-row">
-                <span class="agt-sub-ctx agt-num">Context ${styles.escapeHtml(ctxTxt)}</span>
-                ${activityTxt ? `<span class="agt-sub-activity agt-num">${styles.escapeHtml(activityTxt)}</span>` : ''}
-              </div>
-            </button>
-            ${detailsHtml}
-          </div>
-        `;
+        return `<div class="agt-sub-card" data-expanded="${String(isExpanded)}"><button type="button" class="agt-sub-item" data-subagent-id="${styles.escapeHtml(item.conversationId)}" aria-expanded="${String(isExpanded)}"><div class="agt-sub-top"><span class="agt-sub-title-wrap"><span class="agt-sub-title">${styles.escapeHtml(item.title)}</span>${rolePill}</span><span class="agt-sub-badges">${compPill}<span class="agt-sub-status"><span class="agt-dot" style="background:${dotColor}"></span><span>${styles.escapeHtml(item.status)}</span></span><span class="agt-sub-chev" aria-hidden="true">${isExpanded ? '▾' : '▸'}</span></span></div><div class="agt-sub-model-row"><span class="agt-sub-model">${styles.escapeHtml(fullModel)}</span>${metaRightHtml}</div><div class="agt-sub-bar"><div class="agt-sub-bar-fill" style="width:${barW.toFixed(1)}%;background:${barColor};"></div></div><div class="agt-sub-ctx-row"><span class="agt-sub-ctx agt-num">Context ${styles.escapeHtml(ctxTxt)}</span>${activityTxt ? `<span class="agt-sub-activity agt-num">${styles.escapeHtml(activityTxt)}</span>` : ''}</div></button>${detailsHtml}</div>`;
       })
       .join('');
 
-    return `
-      <div class="agt-card agt-card-sub">
-        <div class="agt-card-head">
-          <span class="agt-card-title-wrap"><span class="agt-card-title">Subagents</span>${countPillHtml}</span>
-          ${headRightHtml}
-        </div>
-        <div class="agt-sub-list">${listHtml}</div>
-      </div>
-    `;
+    return `<div class="agt-card agt-card-sub"><div class="agt-card-head"><span class="agt-card-title-wrap"><span class="agt-card-title">Subagents</span>${countPillHtml}</span>${headRightHtml}</div><div class="agt-sub-list">${listHtml}</div></div>`;
   }
 
   function resolveCategoryDetail(cat, defaultEstimated = false) {

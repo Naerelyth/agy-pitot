@@ -241,10 +241,64 @@
     '</g>'
   ].join('');
 
+  function sanitizeModelIconUri(raw) {
+    if (typeof raw !== 'string') return null;
+    const s = raw.trim();
+    if (!s) return null;
+    if (/^data:image\//i.test(s)) {
+      const comma = s.indexOf(',');
+      if (comma <= 11 || comma >= s.length - 1) return null;
+      const header = s.slice(11, comma);
+      if (/\s/.test(header)) return null;
+      const parts = header.split(';');
+      if (!/^[a-z0-9][a-z0-9.+-]*$/i.test(parts[0])) return null;
+      if (parts.slice(1).some((p) => p.toLowerCase() === 'base64') && /\s/.test(s.slice(comma + 1))) return null;
+      return s;
+    }
+    if (/^https:\/\//i.test(s)) {
+      try {
+        const u = new URL(s);
+        return u.protocol === 'https:' && !u.username && !u.password ? u.href : null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  function resolveGeminiIconDetails(snap) {
+    if (!snap || typeof snap !== 'object') return null;
+    const direct = snap.geminiIcon;
+    if (direct && typeof direct === 'object') {
+      const uri = sanitizeModelIconUri(direct.uri);
+      const darkUri = sanitizeModelIconUri(direct.darkUri ?? direct.dark_uri);
+      if (uri || darkUri) return { ...(uri ? { uri } : {}), ...(darkUri ? { darkUri } : {}) };
+    }
+    const configs = Array.isArray(snap.clientModelConfigs) ? snap.clientModelConfigs : [];
+    let fallback = null;
+    for (const cfg of configs) {
+      if (!cfg || cfg.isInternal || cfg.isHistorical) continue;
+      const hint = `${cfg.label || ''} ${cfg.modelId || ''} ${cfg.modelOrAlias?.model || ''}`;
+      if (!/\bgemini\b/i.test(hint)) continue;
+      const det = cfg.iconDetails || cfg.icon_details;
+      if (!det || typeof det !== 'object') continue;
+      const uri = sanitizeModelIconUri(det.uri);
+      const darkUri = sanitizeModelIconUri(det.darkUri ?? det.dark_uri);
+      if (!uri && !darkUri) continue;
+      const out = { ...(uri ? { uri } : {}), ...(darkUri ? { darkUri } : {}) };
+      if (uri && darkUri) return out;
+      if (!fallback) fallback = out;
+    }
+    return fallback;
+  }
+
   function buildDualArcGaugeSvg({
     size = 24,
     canvasPx = 20,
     symbolSize = 10,
+    nativeSymbolSize = 11,
+    nativeIconSrc = null,
+    nativeIconReady = false,
     fraction5h = 0,
     fraction7d = 0,
     tone5h = 'calm',
@@ -277,15 +331,62 @@
     const pad = 2;
     const vbSize = size + pad * 2;
     const viewBox = `${-pad} ${-pad} ${vbSize} ${vbSize}`;
+    const cleanNative = sanitizeModelIconUri(nativeIconSrc);
+    const stageAttrs = cleanNative
+      ? ` data-has-native="true"${nativeIconReady ? ' data-native-ready="true"' : ''}`
+      : '';
+    let nativeHtml = '';
+    if (cleanNative) {
+      const monoLayer = /^data:image\//i.test(cleanNative)
+        ? (() => {
+            const safeCssUri = escapeHtml(
+              cleanNative.replace(/['"()\\\s]/g, (ch) => `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`)
+            );
+            return `<span class="agt-gauge-symbol agt-gem-native agt-gem-native-mono" data-symbol="gemini-native-mono" aria-hidden="true" style="width:${nativeSymbolSize}px;height:${nativeSymbolSize}px;-webkit-mask-image:url(&quot;${safeCssUri}&quot;);mask-image:url(&quot;${safeCssUri}&quot;);"></span>`;
+          })()
+        : `<svg class="agt-gauge-symbol agt-gem-native agt-gem-native-mono" data-symbol="gemini-native-mono" width="${nativeSymbolSize}" height="${nativeSymbolSize}" viewBox="0 0 ${nativeSymbolSize} ${nativeSymbolSize}" aria-hidden="true"><defs><filter id="agt-gem-ink" color-interpolation-filters="sRGB"><feFlood flood-color="currentColor" result="f"/><feComposite in="f" in2="SourceAlpha" operator="in"/></filter></defs><image href="${escapeHtml(cleanNative)}" width="${nativeSymbolSize}" height="${nativeSymbolSize}" preserveAspectRatio="xMidYMid meet" filter="url(#agt-gem-ink)"/></svg>`;
+      const colorLayer = `<img class="agt-gauge-symbol agt-gem-native agt-gem-native-color" data-symbol="gemini-native" src="${escapeHtml(cleanNative)}" alt="" aria-hidden="true" draggable="false" referrerpolicy="no-referrer" width="${nativeSymbolSize}" height="${nativeSymbolSize}"/>`;
+      nativeHtml = `${monoLayer}${colorLayer}`;
+    }
+    const fallbackCls = cleanNative ? 'agt-gauge-symbol agt-gem-fallback' : 'agt-gauge-symbol';
     return [
-      '<span class="agt-gauge-stage">',
+      `<span class="agt-gauge-stage"${stageAttrs}>`,
       `<svg class="agt-ring-svg agt-dual-gauge" width="${canvasPx}" height="${canvasPx}" viewBox="${viewBox}" fill="none" aria-hidden="true">`,
       `<g class="agt-arc-seg" data-arc="5h" data-tone="${escapeHtml(tone5h)}"${hoverAttr}><path class="agt-arc-track" d="${topPath}" fill="none" stroke="${trackColor}" stroke-width="2.1" stroke-linecap="round"/>${fill5}</g>`,
       `<g class="agt-arc-seg" data-arc="7d" data-tone="${escapeHtml(tone7d)}"${hoverAttr}><path class="agt-arc-track" d="${botPath}" fill="none" stroke="${trackColor}" stroke-width="2.1" stroke-linecap="round"/>${fill7}</g>`,
       '</svg>',
-      `<svg class="agt-gauge-symbol" data-symbol="gemini" width="${symbolSize}" height="${symbolSize}" viewBox="8 8 176 176" fill="none" aria-hidden="true">${GEMINI_SYMBOL_DEFS_AND_BODY}</svg>`,
+      nativeHtml,
+      `<svg class="${fallbackCls}" data-symbol="gemini" width="${symbolSize}" height="${symbolSize}" viewBox="8 8 176 176" fill="none" aria-hidden="true">${GEMINI_SYMBOL_DEFS_AND_BODY}</svg>`,
       '</span>'
     ].join('');
+  }
+
+  function buildPlanSymbolSvg(planStyle) {
+    if (planStyle.startsWith('ultra')) {
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.5 3.2L12.3 8.1L17.2 9.9L12.3 11.7L10.5 16.6L8.7 11.7L3.8 9.9L8.7 8.1L10.5 3.2Z"/><path d="M18.2 13.4L19.1 15.9L21.6 16.8L19.1 17.7L18.2 20.2L17.3 17.7L14.8 16.8L17.3 15.9L18.2 13.4Z"/><path d="M18.5 3.6L19.1 5.3L20.8 5.9L19.1 6.5L18.5 8.2L17.9 6.5L16.2 5.9L17.9 5.3L18.5 3.6Z"/></svg>';
+    }
+    if (planStyle === 'pro') {
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.2 5.8L12.25 11.1L17.5 13.15L12.25 15.2L10.2 20.5L8.15 15.2L2.9 13.15L8.15 11.1L10.2 5.8Z"/><path d="M18.3 2.5L19.35 5.15L22 6.2L19.35 7.25L18.3 9.9L17.25 7.25L14.6 6.2L17.25 5.15L18.3 2.5Z"/></svg>';
+    }
+    if (planStyle === 'plus') {
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3.2L14.45 9.55L20.8 12L14.45 14.45L12 20.8L9.55 14.45L3.2 12L9.55 9.55L12 3.2Z"/></svg>';
+    }
+    if (planStyle === 'team') {
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" clip-rule="evenodd" d="M12 2.8L19.5 5.8V11.4C19.5 16.1 16.3 19.8 12 21.3C7.7 19.8 4.5 16.1 4.5 11.4V5.8L12 2.8ZM12 7L13.45 10.15L16.6 11.6L13.45 13.05L12 16.2L10.55 13.05L7.4 11.6L10.55 10.15L12 7Z"/></svg>';
+    }
+    return '';
+  }
+
+  function buildQuotaWindowIconSvg(bucket) {
+    const key = String(bucket?.windowKey || '').toLowerCase();
+    const lbl = String(bucket?.label || '').toLowerCase();
+    if (key === '7d' || /week|7\s*d/.test(lbl)) {
+      return '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" data-win-icon="7d" aria-hidden="true"><rect x="2.25" y="3.25" width="11.5" height="10.5" rx="2" stroke="currentColor" stroke-width="1.35"/><path d="M2.25 6.5h11.5M5.5 1.8v2.4M10.5 1.8v2.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>';
+    }
+    if (key === '5h' || /5\s*h|hour|\dh\b/.test(lbl)) {
+      return '<svg width="12" height="12" viewBox="0 0 16 16" fill="none" data-win-icon="5h" aria-hidden="true"><circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.35"/><path d="M8 4.6V8l2.2 1.4" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    }
+    return '';
   }
 
   return {
@@ -306,6 +407,10 @@
     formatCacheCountdown,
     formatCacheWarmth,
     shortenModelLabel,
+    sanitizeModelIconUri,
+    resolveGeminiIconDetails,
+    buildPlanSymbolSvg,
+    buildQuotaWindowIconSvg,
     buildSvgRing,
     buildDualArcGaugeSvg
   };

@@ -298,3 +298,54 @@ test('quota: live LoadCodeAssist tier supersedes stale UserStatus.userTier acros
   assert.equal(quota.resolveQuotaPoolKey('Orchestrator'), 'gemini_main');
   assert.equal(quota.resolveQuotaPoolKey('Orchestrator Claude Opus 5.5'), 'claude_3p');
 });
+
+test('quota: extracts and sanitizes v2.38.0 native Gemini iconDetails from clientModelConfigs', () => {
+  assert.equal(quota.sanitizeModelIconUri('javascript:alert(1)'), null);
+  assert.equal(quota.sanitizeModelIconUri('http://example.com/icon.svg'), null);
+  assert.equal(quota.sanitizeModelIconUri('https://user:pass@example.com/icon.svg'), null);
+  assert.equal(quota.sanitizeModelIconUri('data:image/svg+xml;base64,PHN2 Zy8+'), null);
+  assert.equal(
+    quota.sanitizeModelIconUri('data:image/svg+xml;base64,PHN2Zy8+'),
+    'data:image/svg+xml;base64,PHN2Zy8+'
+  );
+  assert.equal(
+    quota.sanitizeModelIconUri('https://www.gstatic.com/antigravity/icons/gemini.svg'),
+    'https://www.gstatic.com/antigravity/icons/gemini.svg'
+  );
+
+  const snap = quota.buildQuotaSnapshot({
+    nowMs: 1700000000000,
+    userStatusRes: {
+      userStatus: {
+        name: 'Pilot',
+        cascadeModelConfigData: {
+          clientModelConfigs: [
+            {
+              label: 'Claude Sonnet 4.6',
+              modelId: 'claude-sonnet-4-6',
+              iconDetails: { uri: 'https://www.gstatic.com/antigravity/icons/claude.svg' }
+            },
+            {
+              label: 'Gemini 4 Flash',
+              modelId: 'gemini-4-flash',
+              iconDetails: { uri: 'data:image/svg+xml;base64,R0VNSU5JX0xJR0hU' }
+            },
+            {
+              label: 'Gemini 4 Neon',
+              modelId: 'gemini-4-neon',
+              icon_details: {
+                uri: 'data:image/svg+xml;base64,R0VNSU5JX0xJR0hU',
+                dark_uri: 'data:image/svg+xml;base64,R0VNSU5JX0RBUks='
+              }
+            }
+          ]
+        }
+      }
+    }
+  });
+
+  assert.deepEqual(snap.geminiIcon, {
+    uri: 'data:image/svg+xml;base64,R0VNSU5JX0xJR0hU',
+    darkUri: 'data:image/svg+xml;base64,R0VNSU5JX0RBUks='
+  });
+});

@@ -10,84 +10,28 @@
 
   const THEMES = {
     dark: {
-      iceBlue: '#7db8e8',
-      iceBlueSoft: 'rgba(125, 184, 232, 0.16)',
-      iceBlueBorder: 'rgba(125, 184, 232, 0.34)',
-      track: 'rgba(255, 255, 255, 0.12)',
-      centerText: 'rgba(242, 244, 248, 0.92)',
-      inputSegment: 'rgba(214, 234, 250, 0.88)',
-      inputDot: 'rgba(214, 234, 250, 0.90)',
-      perfDot: 'rgba(125, 184, 232, 0.58)',
-      contextLevels: {
-        green: '#68c28c',
-        orange: '#e0a054',
-        red: '#e06c6c',
-        unknown: 'rgba(255, 255, 255, 0.38)'
-      },
+      iceBlue: '#7db8e8', iceBlueSoft: 'rgba(125, 184, 232, 0.16)', iceBlueBorder: 'rgba(125, 184, 232, 0.34)',
+      track: 'rgba(255, 255, 255, 0.12)', centerText: 'rgba(242, 244, 248, 0.92)',
+      inputSegment: 'rgba(214, 234, 250, 0.88)', inputDot: 'rgba(214, 234, 250, 0.90)', perfDot: 'rgba(125, 184, 232, 0.58)',
+      contextLevels: { green: '#68c28c', orange: '#e0a054', red: '#e06c6c', unknown: 'rgba(255, 255, 255, 0.38)' },
       contextCategories: {
-        messages_outputs: '#7db8e8',
-        system_prompt: '#d98a5f',
-        builtin_tools: '#4fb3a2',
-        mcp_tools: '#58b68d',
-        skills: '#e0a054',
-        rules: '#a78bfa',
-        subagents: '#818cf8',
-        plugins: '#f472b6',
-        memories: '#38bdf8',
-        other: '#8b949e'
+        messages_outputs: '#7db8e8', system_prompt: '#d98a5f', builtin_tools: '#4fb3a2', mcp_tools: '#58b68d',
+        skills: '#e0a054', rules: '#a78bfa', subagents: '#818cf8', plugins: '#f472b6', memories: '#38bdf8', other: '#8b949e'
       },
-      statusColors: {
-        Running: '#7db8e8',
-        Done: '#68c28c',
-        Error: '#e06c6c'
-      },
-      heatmapRamp: [
-        '#343944',
-        '#1b466e',
-        '#2c70ad',
-        '#52a3e8',
-        '#b5dcff'
-      ]
+      statusColors: { Running: '#7db8e8', Done: '#68c28c', Error: '#e06c6c' },
+      heatmapRamp: ['#343944', '#1b466e', '#2c70ad', '#52a3e8', '#b5dcff']
     },
     light: {
-      iceBlue: '#256fb3',
-      iceBlueSoft: 'rgba(37, 111, 179, 0.09)',
-      iceBlueBorder: 'rgba(37, 111, 179, 0.22)',
-      track: 'rgba(15, 23, 42, 0.10)',
-      centerText: '#1f2328',
-      inputSegment: '#7eb4e0',
-      inputDot: '#7eb4e0',
-      perfDot: 'rgba(37, 111, 179, 0.55)',
-      contextLevels: {
-        green: '#1f883d',
-        orange: '#bf6a0b',
-        red: '#cf222e',
-        unknown: 'rgba(31, 35, 40, 0.30)'
-      },
+      iceBlue: '#256fb3', iceBlueSoft: 'rgba(37, 111, 179, 0.09)', iceBlueBorder: 'rgba(37, 111, 179, 0.22)',
+      track: 'rgba(15, 23, 42, 0.10)', centerText: '#1f2328',
+      inputSegment: '#7eb4e0', inputDot: '#7eb4e0', perfDot: 'rgba(37, 111, 179, 0.55)',
+      contextLevels: { green: '#1f883d', orange: '#bf6a0b', red: '#cf222e', unknown: 'rgba(31, 35, 40, 0.30)' },
       contextCategories: {
-        messages_outputs: '#256fb3',
-        system_prompt: '#c26a36',
-        builtin_tools: '#1e8777',
-        mcp_tools: '#1b8a5a',
-        skills: '#bf6a0b',
-        rules: '#7c3aed',
-        subagents: '#4f46e5',
-        plugins: '#db2777',
-        memories: '#0284c7',
-        other: '#6e7781'
+        messages_outputs: '#256fb3', system_prompt: '#c26a36', builtin_tools: '#1e8777', mcp_tools: '#1b8a5a',
+        skills: '#bf6a0b', rules: '#7c3aed', subagents: '#4f46e5', plugins: '#db2777', memories: '#0284c7', other: '#6e7781'
       },
-      statusColors: {
-        Running: '#256fb3',
-        Done: '#1f883d',
-        Error: '#cf222e'
-      },
-      heatmapRamp: [
-        '#eaeef2',
-        '#c6e2f8',
-        '#7bb7e8',
-        '#3a86c8',
-        '#1b5a94'
-      ]
+      statusColors: { Running: '#256fb3', Done: '#1f883d', Error: '#cf222e' },
+      heatmapRamp: ['#eaeef2', '#c6e2f8', '#7bb7e8', '#3a86c8', '#1b5a94']
     }
   };
 
