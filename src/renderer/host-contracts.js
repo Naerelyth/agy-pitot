@@ -166,9 +166,11 @@
   }
 
   function stripModelContextWindowSuffix(raw) {
-    return String(raw || '')
-      .replace(/\s*(?:\u00b7|\|)\s*\d+(?:\.\d+)?\s*[MK]\s*$/i, '')
+    const stripped = String(raw || '')
+      .replace(/(?:\s*(?:\u00b7|\|)\s*|\s+)\d+(?:\.\d+)?\s*[MK]\s*$/i, '')
       .trim();
+    if (!stripped || /^mode:\s+/i.test(stripped)) return '';
+    return stripped.replace(/^[^\u00b7]+\u00b7\s*/, '').trim();
   }
 
   function extractModelHint(trigger) {

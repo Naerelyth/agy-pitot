@@ -54,6 +54,26 @@ test('rpc-client: resolveCsrfToken prioritizes authBootstrap > daemon hub > HTML
       fetchHtml: async () => '<html><script>window.__APP_CONFIG__ = {"csrfToken":"html-tok"};</script></html>'
     });
     assert.equal(tokenHtml, 'html-tok');
+
+    // v2.40.0 HTTP WINDOW_ORIGIN authBootstrap (baseUrl and port-only fallback)
+    const tokenHttpBase = await rpcClient.resolveCsrfToken('http://127.0.0.1:35997', {
+      dataDir: tmpDir,
+      authBootstrap: {
+        getActiveLsBaseUrl: () => 'http://127.0.0.1:35997',
+        getActiveLsPort: () => 35997,
+        getActiveLsCsrfToken: () => 'v240-http-tok'
+      }
+    });
+    assert.equal(tokenHttpBase, 'v240-http-tok');
+
+    const tokenPortOnly = await rpcClient.resolveCsrfToken('http://127.0.0.1:35998', {
+      dataDir: tmpDir,
+      authBootstrap: {
+        getActiveLsPort: () => 35998,
+        getActiveLsCsrfToken: () => 'v240-port-tok'
+      }
+    });
+    assert.equal(tokenPortOnly, 'v240-port-tok');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -14,7 +14,7 @@ Shadow DOM 双区状态栏 · 零第三方运行时依赖 · 自动跟随宿主�
 
 <p>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-475569?style=flat-square" alt="支持平台: macOS | Linux" />
-  <img src="https://img.shields.io/badge/Antigravity-v2.38%2B-3186ff?style=flat-square" alt="Antigravity v2.38+" />
+  <img src="https://img.shields.io/badge/Antigravity-v2.40%2B-3186ff?style=flat-square" alt="Antigravity v2.40+" />
   <img src="https://img.shields.io/badge/Node.js-%3E%3D22.13.0-16a34a?style=flat-square" alt="Node.js >= 22.13.0" />
   <img src="https://img.shields.io/badge/dependencies-0-2563eb?style=flat-square" alt="零第三方运行时依赖" />
   <a href="https://github.com/Naerelyth/agy-pitot/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/Naerelyth/agy-pitot/test.yml?branch=main&style=flat-square&label=tests" alt="测试状态" /></a>
@@ -140,7 +140,7 @@ Shadow DOM 双区状态栏 · 零第三方运行时依赖 · 自动跟随宿主�
 ### 环境要求
 
 - **操作系统**：macOS 或 Linux（仅限 Antigravity 桌面客户端，不支持 Windows）
-- **宿主版本**：Antigravity 2.0 Desktop（已在 `v2.38.0` 验证通过）
+- **宿主版本**：Antigravity 2.0 Desktop（已在 `v2.40.0` 验证通过）
 - **运行环境**：Node.js `>= 22.13.0`（直接使用内置 `node:sqlite`，无需执行 `npm install`）
 
 ### 方式一：交给 Antigravity 自动安装

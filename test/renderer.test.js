@@ -5866,3 +5866,105 @@ test('v2.38.0 topbar native Gemini icon: keeps 5h/7d dual-arc gauge, syncs uri/d
     ctrl.dispose();
   }
 });
+
+test('v2.40.0 drift: single-row window-controls-reserve titlebar anchors & Mode Preset model-selector labels', () => {
+  const domAnchors = require('../src/renderer/dom-anchors');
+
+  // 1. Mode Preset data-model-label formats (`<Mode> · <Model> [Effort] [· ]1M` and `Mode: <Mode>`)
+  const mkTrigger = (dataModelLabel = '', ariaLabel = '') => ({
+    getAttribute: (name) => (name === 'data-model-label' ? dataModelLabel || null : name === 'aria-label' ? ariaLabel || null : null),
+    textContent: ''
+  });
+  assert.equal(
+    domAnchors.extractModelHint(mkTrigger('Planning · Gemini 4 Neon (High) · 1M')),
+    'Gemini 4 Neon (High)'
+  );
+  assert.equal(
+    domAnchors.extractModelHint(mkTrigger('Fast · Gemini 4 Carbon 1M')),
+    'Gemini 4 Carbon'
+  );
+  assert.equal(
+    domAnchors.extractModelHint(mkTrigger('Mode: Fast · 1M')),
+    null
+  );
+  assert.equal(
+    domAnchors.extractModelHint(mkTrigger('', 'Select model, current: Deep · Claude Opus 5.5 (High) · 200K')),
+    'Claude Opus 5.5 (High)'
+  );
+
+  // 2. Empty Home Screen: 0-height pane-titlebar-toolbar + 0x0 no-drag row inside visible @container/titlebar
+  // must mount inside no-drag row (respecting padding-right reserve) rather than appending under window controls
+  const { win, doc } = createFakeDom();
+  while (doc.body.firstChild) doc.body.removeChild(doc.body.firstChild);
+
+  const titlebar = doc.createElement('div');
+  titlebar.className = 'flex w-full items-center justify-between @container/titlebar';
+  titlebar._rect = { left: 0, top: 0, right: 1200, bottom: 40, width: 1200, height: 40 };
+
+  const emptyTitle = doc.createElement('div');
+  emptyTitle._rect = { left: 0, top: 20, right: 0, bottom: 20, width: 0, height: 0 };
+  const paneToolbar = doc.createElement('div');
+  paneToolbar.setAttribute('data-testid', 'pane-titlebar-toolbar');
+  paneToolbar.className = 'agy-layout-vars flex items-center justify-end shrink-0';
+  paneToolbar.style.paddingRight = '108px';
+  paneToolbar._rect = { left: 1092, top: 20, right: 1200, bottom: 20, width: 108, height: 0 };
+  const innerNoDrag = doc.createElement('div');
+  innerNoDrag.className = 'flex items-center gap-1';
+  innerNoDrag._rect = { left: 1092, top: 20, right: 1092, bottom: 20, width: 0, height: 0 };
+  paneToolbar.appendChild(innerNoDrag);
+  titlebar.appendChild(emptyTitle);
+  titlebar.appendChild(paneToolbar);
+
+  const outerRightOverlay = doc.createElement('div');
+  outerRightOverlay.className = 'absolute right-0 z-50 flex items-center shrink-0';
+  outerRightOverlay._rect = { left: 1096, top: 0, right: 1200, bottom: 40, width: 104, height: 40 };
+  const outerInnerCluster = doc.createElement('div');
+  outerInnerCluster.className = 'relative flex items-center gap-1 bg-[var(--shell-canvas)]';
+  outerInnerCluster._rect = { left: 1096, top: 20, right: 1096, bottom: 20, width: 0, height: 0 };
+  const reserve = doc.createElement('div');
+  reserve.setAttribute('data-testid', 'window-controls-reserve');
+  reserve.setAttribute('aria-hidden', 'true');
+  reserve._rect = { left: 1096, top: 0, right: 1200, bottom: 40, width: 104, height: 40 };
+  outerRightOverlay.appendChild(outerInnerCluster);
+  outerRightOverlay.appendChild(reserve);
+
+  doc.body.appendChild(titlebar);
+  doc.body.appendChild(outerRightOverlay);
+
+  const homeAnchor = domAnchors.findTopbarAnchor(doc, win);
+  assert.equal(homeAnchor.container, innerNoDrag);
+  assert.equal(homeAnchor.beforeNode, null);
+  assert.equal(homeAnchor.placement, 'right');
+
+  // 3. Split-panes with window-controls-reserve + right-cluster-fade: stays inside outerInnerCluster, NOT outerRightOverlay
+  const splitWrap = doc.createElement('div');
+  splitWrap.setAttribute('data-split-panes', 'true');
+  doc.body.appendChild(splitWrap);
+  const fade = doc.createElement('div');
+  fade.setAttribute('data-testid', 'right-cluster-fade');
+  fade.setAttribute('aria-hidden', 'true');
+  const auxBtn = doc.createElement('button');
+  auxBtn.setAttribute('data-testid', 'toggle-aux-sidebar');
+  auxBtn._rect = { left: 1064, top: 6, right: 1092, bottom: 34, width: 28, height: 28 };
+  outerInnerCluster.appendChild(fade);
+  outerInnerCluster.appendChild(auxBtn);
+  outerInnerCluster._rect = { left: 1064, top: 6, right: 1092, bottom: 34, width: 28, height: 28 };
+
+  const splitAnchor = domAnchors.findTopbarAnchor(doc, win);
+  assert.equal(splitAnchor.container, outerInnerCluster);
+  assert.equal(splitAnchor.beforeNode, auxBtn);
+  assert.equal(splitAnchor.placement, 'right');
+
+  // 4. Headerless CustomView (no @container/titlebar, 0 action buttons, window-controls-reserve present):
+  // mounts inside outerInnerCluster to the left of window-controls-reserve
+  doc.body.removeChild(splitWrap);
+  doc.body.removeChild(titlebar);
+  outerInnerCluster.removeChild(auxBtn);
+  outerInnerCluster.removeChild(fade);
+  outerInnerCluster._rect = { left: 1096, top: 20, right: 1096, bottom: 20, width: 0, height: 0 };
+
+  const headerlessAnchor = domAnchors.findTopbarAnchor(doc, win);
+  assert.equal(headerlessAnchor.container, outerInnerCluster);
+  assert.equal(headerlessAnchor.beforeNode, null);
+  assert.equal(headerlessAnchor.placement, 'right');
+});

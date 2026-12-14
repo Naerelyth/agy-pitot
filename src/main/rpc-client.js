@@ -113,18 +113,21 @@ function loadHostAuthBootstrap(options = {}) {
   if (!mod || typeof mod !== 'object') return null;
 
   let origin = null;
+  let port = 0;
   try {
     if (typeof mod.getActiveLsBaseUrl === 'function') {
       origin = normalizeLoopbackOrigin(mod.getActiveLsBaseUrl());
+      if (origin) port = Number(new URL(origin).port) || 0;
     }
   } catch {}
 
   if (!origin) {
     try {
       if (typeof mod.getActiveLsPort === 'function') {
-        const port = Number(mod.getActiveLsPort());
-        if (Number.isInteger(port) && port >= 1 && port <= 65535) {
-          origin = normalizeLoopbackOrigin(`https://127.0.0.1:${port}`);
+        const p = Number(mod.getActiveLsPort());
+        if (Number.isInteger(p) && p >= 1 && p <= 65535) {
+          port = p;
+          origin = normalizeLoopbackOrigin(`http://127.0.0.1:${p}`);
         }
       }
     } catch {}
@@ -138,7 +141,7 @@ function loadHostAuthBootstrap(options = {}) {
   } catch {}
 
   if (!origin || !csrfToken) return null;
-  return { origin, csrfToken };
+  return { origin, port, csrfToken };
 }
 
 function parseLoopbackUrl(url) {
@@ -196,7 +199,10 @@ async function resolveCsrfToken(rawOrigin, options = {}) {
   if (!origin) return null;
 
   const bootstrap = loadHostAuthBootstrap(options);
-  if (bootstrap && bootstrap.origin === origin) {
+  if (
+    bootstrap &&
+    (bootstrap.origin === origin || (bootstrap.port > 0 && Number(new URL(origin).port) === bootstrap.port))
+  ) {
     return bootstrap.csrfToken;
   }
 

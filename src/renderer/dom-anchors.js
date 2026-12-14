@@ -697,39 +697,32 @@
     return Boolean(rootRect && (rootRect.width > 0 || rootRect.height > 0));
   }
 
-  function isTopbarCandidateVisible(el, doc, win) {
+  function isHiddenBoxStyle(s) {
+    return Boolean(
+      s && (s.display === 'none' || s.visibility === 'hidden' || s.opacity === '0' || s.pointerEvents === 'none')
+    );
+  }
+
+  function isTopbarStyleVisible(el, doc, win) {
     if (!el || isExcludedTopbarScope(el)) return false;
     for (let cur = el; cur && cur !== doc?.body && cur !== doc?.documentElement; cur = cur.parentElement) {
-      if (cur.hidden === true || cur.hasAttribute?.('hidden')) return false;
-      if (cur.getAttribute?.('aria-hidden') === 'true') return false;
-      if (
-        cur.style?.display === 'none' ||
-        cur.style?.visibility === 'hidden' ||
-        cur.style?.opacity === '0' ||
-        cur.style?.pointerEvents === 'none'
-      ) {
+      if (cur.hidden === true || cur.hasAttribute?.('hidden') || cur.getAttribute?.('aria-hidden') === 'true') {
         return false;
       }
+      if (isHiddenBoxStyle(cur.style)) return false;
       if (win && typeof win.getComputedStyle === 'function') {
         try {
-          const cs = win.getComputedStyle(cur);
-          if (
-            cs &&
-            (cs.display === 'none' ||
-              cs.visibility === 'hidden' ||
-              cs.opacity === '0' ||
-              cs.pointerEvents === 'none')
-          ) {
-            return false;
-          }
+          if (isHiddenBoxStyle(win.getComputedStyle(cur))) return false;
         } catch {}
       }
     }
+    return true;
+  }
+
+  function isTopbarCandidateVisible(el, doc, win) {
+    if (!isTopbarStyleVisible(el, doc, win)) return false;
     const rect = el.getBoundingClientRect?.();
-    if (rect) {
-      if (el._rect && (rect.width <= 0 || rect.height <= 0)) return false;
-      if (hasDocumentLayout(doc) && (rect.width <= 0 || rect.height <= 0)) return false;
-    }
+    if (rect && (el._rect || hasDocumentLayout(doc)) && (rect.width <= 0 || rect.height <= 0)) return false;
     return true;
   }
 
@@ -795,7 +788,9 @@
         anchor.parentElement.parentElement !== doc.body &&
         anchor.parentElement.parentElement !== titlebarRoot &&
         isHorizontalFlexContainer(anchor.parentElement.parentElement, win) &&
-        !hasLeftNavInside(anchor.parentElement.parentElement)
+        !hasLeftNavInside(anchor.parentElement.parentElement) &&
+        !anchor.parentElement.parentElement.querySelector?.('[data-testid="window-controls-reserve"]') &&
+        !anchor.parentElement.querySelector?.('[data-testid="right-cluster-fade"]')
       ) {
         anchor = anchor.parentElement;
       }
@@ -866,7 +861,19 @@
 
     // 2. Fallback: Titlebar right-end container (survives empty home screen when action buttons are hidden)
     for (const barSel of ['[data-testid="pane-titlebar-toolbar"]', '[class*="@container/titlebar"]']) {
-      const bar = findFirstVisibleTopbarEl(doc, doc, [barSel], win);
+      let bar = findFirstVisibleTopbarEl(doc, doc, [barSel], win);
+      if (!bar && barSel.includes('toolbar')) {
+        const rawTb = doc.querySelector(barSel);
+        if (
+          rawTb &&
+          rawTb.id !== 'agy-pitot-topbar' &&
+          !rawTb.closest?.('[data-reveal-on-hover]') &&
+          isTopbarStyleVisible(rawTb, doc, win) &&
+          (!rawTb.parentElement || isTopbarCandidateVisible(rawTb.parentElement, doc, win))
+        ) {
+          bar = rawTb;
+        }
+      }
       if (!bar) continue;
       const hostChildren = Array.from(bar.children || []).filter((c) => c.id !== 'agy-pitot-topbar');
       const rightGroup = hostChildren.length > 1 ? hostChildren[hostChildren.length - 1] : null;
@@ -882,7 +889,7 @@
           hostChildren.length === 1 &&
           String(hostChildren[0].tagName || '').toUpperCase() === 'DIV' &&
           isHorizontalFlexContainer(hostChildren[0], win) &&
-          isTopbarCandidateVisible(hostChildren[0], doc, win)
+          isTopbarStyleVisible(hostChildren[0], doc, win)
         ) {
           const firstInInner = findFirstVisibleTopbarEl(hostChildren[0], doc, ['button'], win);
           return { container: hostChildren[0], beforeNode: firstInInner, placement: 'right' };
@@ -891,6 +898,21 @@
         return { container: bar, beforeNode: firstBtn, placement: 'right' };
       }
       return { container: bar, beforeNode: null, placement: 'right', appendEnd: true };
+    }
+
+    const reserveEl = doc.querySelector('[data-testid="window-controls-reserve"]');
+    const reserveParent = reserveEl?.parentElement;
+    if (reserveParent && isTopbarCandidateVisible(reserveParent, doc, win)) {
+      const reserveCluster = Array.from(reserveParent.children || []).find(
+        (c) =>
+          c !== reserveEl &&
+          c.id !== 'agy-pitot-topbar' &&
+          isHorizontalFlexContainer(c, win) &&
+          isTopbarStyleVisible(c, doc, win)
+      );
+      if (reserveCluster) {
+        return { container: reserveCluster, beforeNode: null, placement: 'right' };
+      }
     }
 
     // 3. Structural Fallback: Top-left global navigation cluster when no right/titlebar container exists

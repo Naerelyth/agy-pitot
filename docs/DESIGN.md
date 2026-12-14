@@ -1,6 +1,6 @@
 # `agy-pitot` Design Specification
 
-> **Scope**: macOS & Linux, read-only telemetry and observability HUD for Antigravity 2.0 Desktop (verified baseline: `v2.38.0`).
+> **Scope**: macOS & Linux, read-only telemetry and observability HUD for Antigravity 2.0 Desktop (verified baseline: `v2.40.0`).
 
 ---
 
