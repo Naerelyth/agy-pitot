@@ -2788,6 +2788,20 @@ test('topbar: pinned account header stays fixed above Quota and Usage tabs witho
     assert.equal(pop.innerHTML.includes('data-has-icon="true"'), false);
     assert.equal(pop.innerHTML.includes('data-has-mult="true"'), false);
     assert.equal(pop.innerHTML.includes('agt-plan-symbol'), false);
+
+    // Plan badge CSS follows host theme tokens with zero hardcoded per-plan colors, gradients, or shadows
+    assert.equal(/\.agt-plan-badge\[data-plan/.test(styles.TOPBAR_CSS), false);
+    assert.match(
+      styles.TOPBAR_CSS,
+      /\.agt-plan-badge\{[^}]*border:1px solid var\(--agt-seg-border\);background:var\(--agt-seg-bg\);color:var\(--agt-text-val\);\}/
+    );
+    assert.match(styles.TOPBAR_CSS, /\.agt-plan-badge\[data-has-icon="true"\]\{padding-left:8px;\}/);
+    assert.match(styles.TOPBAR_CSS, /\.agt-plan-badge\[data-has-mult="true"\]\{padding-right:4px;\}/);
+    assert.match(styles.TOPBAR_CSS, /\.agt-plan-symbol\{[^}]*color:var\(--agt-ice\);\}/);
+    assert.match(
+      styles.TOPBAR_CSS,
+      /\.agt-plan-mult\{[^}]*background:var\(--agt-ice-soft\);border:1px solid var\(--agt-ice-border\);color:var\(--agt-ice\);\}/
+    );
   } finally {
     bar.dispose();
   }
